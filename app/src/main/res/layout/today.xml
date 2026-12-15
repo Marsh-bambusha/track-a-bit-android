@@ -1,0 +1,5 @@
+<!-- The launcher hosts this view outside the activity theme. It needs its own background. -->
+<TextView xmlns:tools="http://schemas.android.com/tools" tools:ignore="Overdraw" xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/total"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#006851" android:textColor="#FFFFFF" android:textSize="16sp"
+    android:padding="12dp" android:gravity="center" />

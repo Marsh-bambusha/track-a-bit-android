@@ -1,0 +1,272 @@
+# Track a Bit · interview guide
+
+**My 20-second explanation.** I built an Android diary that works offline. I save each serving in Room. When a row changes, the dashboard recalculates from the saved rows. Product searches and barcode lookups use Open Food Facts. The user can type a food manually instead.
+
+Start with the banana example. Then open the files in the order shown. The glossary explains the Android terms.
+
+## Data flow walkthrough
+
+1. On Profile, choose male, 30 years, 180 cm, 80 kg, low activity and maintain. Tap Save profile. The estimate is 1,780 × 1.2 = 2,136 kcal.
+2. On Food, select Breakfast and Manual. Enter Banana and 150 g. Use sample values per 100 g of 90 kcal, 1 g protein, 22 g carbs and 0.3 g fat. These are test inputs.
+3. Tap **Log and save food**. The log helper in Logging.kt sets the selected day and meal. It leaves the nutrient values per 100 g.
+4. DiaryModel.add starts a coroutine. Repository.record multiplies each value by 150 ÷ 100. The portion has 135 kcal, 1.5 g protein, 33 g carbs and 0.45 g fat.
+5. DiaryDao.add inserts two rows together. Food stores the portion. Recipe stores the reusable 100 g definition. Room assigns separate IDs.
+6. Room runs the history query again. The repository exposes the updated list. DiaryModel combines it with the profile and date. Day ignores Recipe rows, so the banana counts once.
+7. Tap Day. Compose reads the latest state. Dashboard shows **2,001 kcal left** on an otherwise empty day. Removing the serving restores 2,136. The saved definition remains available.
+
+## Package and file map
+
+All production Kotlin paths below start at `app/src/main/java/dev/track/`. Each heading gives the remaining path. A package groups related Kotlin files. Read “uses” as a direct dependency and “used by” in the opposite direction. A function that draws a screen returns Unit unless stated otherwise. Pure calculations return values without changing storage.
+
+| Package and path | Layer | Responsibility |
+|---|---|---|
+| dev.track · `.` | UI, ViewModel, DI | Render tabs, hold state and construct dependencies |
+| dev.track.domain · `domain/` | Domain | Calculate energy and nutrients with plain Kotlin |
+| dev.track.data · `data/` | Data | Read and write Room rows and query products |
+| dev.track under test and androidTest | Utility | Verify rules on the computer and interactions on Android |
+
+### MainActivity.kt · UI · Start the app and show the selected day
+
+Uses DiaryModel.kt, Logging.kt, Storage.kt and Energy.kt. Android opens it through AndroidManifest.xml. Logging.kt reuses its controls. DeviceTest.kt renders Diary directly.
+
+- **MainActivity.onCreate** receives saved Android state. It installs Compose, obtains the Hilt ViewModel and observes Day while visible. It waits for the first value.
+- **Diary** takes Day and DiaryModel. It chooses the theme and renders onboarding or five tabs. Previous and Next change the date. Tapping the date selects today. It also displays temporary save messages.
+- **field** takes a label and initial text. It draws a text box and returns editable state limited to 100 characters. **Choices** takes options, index and callback. It draws a row that wraps on narrow screens and sends the tapped index back.
+- **Title** draws heading text. **pretty** turns a Double into text with at most one decimal. It leaves the stored number alone.
+- **ProfileForm** takes an optional Profile and save callback. It lives in Plan.kt and edits form fields and converts units. It accepts ages 18–100, heights 100–250 cm, weights 30–400 kg and water goals 1–10,000 ml. It previews the estimate and only submits supported values.
+- **Dashboard** takes Day, Profile and model. It draws energy, macros, water and daily rows. Water buttons add 250 or 500 ml. Remove deletes one row.
+
+### Logging.kt · UI · Enter food, movement and weight
+
+Uses MainActivity.kt controls, DiaryModel.kt, Energy.kt, Storage.kt and Vico. Called by Diary in MainActivity.kt and exercised through DeviceTest.kt.
+
+- **Food** takes Day and model. It shows manual, search and saved modes. Search sends the product query or barcode. Its **log** helper takes an Entry and a custom flag. It resets the ID and submits the selected date, meal and grams. Manual entries also create a reusable food.
+- **Exercise** takes Day, Profile and model. It accepts a name, 1–1,440 minutes and a choice of 3, 5 or 8 MET. Saving adds an estimated burn to history. It never increases the food budget.
+- **Weights** takes the same inputs. It saves a reading in kg. At two readings it plots oldest to newest. The list below gives exact dates. **weightLabel** takes kg and profile and returns formatted kg or lb text.
+
+### DiaryModel.kt · ViewModel · Turn streams into screen state
+
+Uses Repository.kt, Storage.kt and Energy.kt. Used by MainActivity.kt, Logging.kt and both test files.
+
+- **Day** takes a nullable profile, all rows and one date. It returns filtered rows, nutrients eaten, water and remaining kcal. A missing profile means onboarding. **Results** carries product rows and a message.
+- **DiaryModel** takes a Repository. Its **day** StateFlow starts at null. While observed it combines profile, history and date. It stops collecting five seconds after the last observer leaves.
+- **select** sets a date in memory. **search** takes text, cancels an older job, then publishes loading, matches, empty or error through searchState.
+- **save**, **add** and **remove** take a profile, entry with optional custom flag, or entry respectively. They return Unit. **write** runs the supplied operation and emits feedback. Cancellation propagates so closing a screen does not look like a failed save.
+
+### domain/Energy.kt · Domain · Calculate estimates
+
+Uses Kotlin math. Used by Storage.kt, Repository.kt, both UI files, DiaryModel.kt and DiaryTest.kt.
+
+- **Nutrition** holds kcal and three gram values. **times** takes a multiplier and **plus** takes another Nutrition. Both return new values. **valid** returns whether 100 g has 0–1,000 kcal and 0–100 g of each macro.
+- **kg** and **cm** take a number and imperial flag. Pounds multiply by 0.45359237. Inches multiply by 2.54. Metric inputs pass through.
+- **bmr** takes kg, cm, age and a male flag. Mifflin–St Jeor gives 10 × kg + 6.25 × cm − 5 × years. Add 5 for male or subtract 161 for female. Unsupported inputs throw IllegalArgumentException.
+- **targets** takes BMR, activity factor and calorie adjustment. Multiply by 1.2, 1.375, 1.55 or 1.725. Add the signed adjustment from the plan. Round once. Return Nutrition with 25% protein, 50% carbs and 25% fat by energy. Divide the first two shares by 4 and fat by 9 to get grams.
+- **burned** returns estimated kcal from MET × 3.5 × kg × minutes ÷ 200.
+
+### data/Storage.kt · Data · Define the Room database
+
+Uses Room, Flow and Energy.kt. Used by Tracker.kt, Repository.kt, DiaryModel.kt, both UI files and both test files.
+
+- **Profile** holds the form inputs in metric units and settings at ID 1. **goal** returns Nutrition from bmr and targets.
+- **Entry** holds day, kind, name, amount, nutrients, meal, energy and ID. Amount means g for Food or Recipe, ml for Water, minutes for Workout and kg for Weight and a count for Steps. Embedded nutrients become columns in the same row.
+- **DiaryDao.profile** and **history** take no arguments. They return streams of the optional profile and all entries ordered by date then ID, newest first.
+- **save** inserts or updates a Profile. **add** inserts one or more entries. **remove** deletes by entry ID. These suspend functions return Unit and change the database.
+- **DiaryDb.diary** returns a DAO for schema version 2. Room generates the database and DAO implementations.
+
+### data/Repository.kt · Data · Coordinate storage and product lookup
+
+Uses Storage.kt, Energy.kt, Retrofit and Gson. Used by Tracker.kt, DiaryModel.kt and both test files.
+
+- **FoodApi.search** takes text and requests up to 20 products from search.openfoodfacts.org/search. It sends q and maps the JSON hits array to products. Numeric lookups use world.openfoodfacts.org instead. **Response** holds the optional list. **Product** holds a name and optional **Facts**, which maps four per-100-g JSON numbers. These classes only hold values.
+- **Repository** takes a DAO and API. It exposes profile and history unchanged. **save** and **remove** forward writes to Room and return Unit.
+- **record** takes an Entry and optional custom flag. It writes non-food rows directly. It checks grams and nutrition before scaling food. A custom food saves the original definition alongside the portion.
+- **search** trims text and returns a Result containing usable entries or a failure. It skips incomplete products. It rethrows cancellation and never writes search results to Room.
+
+### Tracker.kt · DI · Build shared services
+
+Uses Storage.kt and Repository.kt. AndroidManifest.xml names Tracker. Hilt supplies the objects to Repository and ultimately MainActivity.
+
+- **Tracker** is the Application that starts Hilt. **Wiring** is its module. **diary** takes Application and opens diary.db to return a shared DAO. **api** takes no arguments and creates one FoodApi with an identifying HTTP header. Construction sends no request.
+
+
+## Build, resources and tests
+
+| Path | Layer and purpose | Inputs, output and dependencies |
+|---|---|---|
+| `settings.gradle` | Utility · declare app and repositories | Gradle reads it to find app/build.gradle and libraries |
+| `gradle.properties` | Utility · configure Gradle | Sets AndroidX, worker count and JVM memory for builds |
+| `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties` | Utility · run a fixed Gradle version | Scripts pass tasks to the JAR. It reads the distribution URL, caches Gradle and runs the build |
+| `app/build.gradle` | Utility · build the APK and tests | Reads plugin versions, SDK levels and dependencies. KSP generates Room and Hilt code. coverage reads debug test execution data and compiled classes to write HTML and XML |
+| `app/src/main/AndroidManifest.xml` | Utility · register Android components | Android reads internet, notification and Health Connect permissions, Tracker, MainActivity, icon and backup rules |
+| `app/src/main/res/xml/backup.xml` | Utility · exclude database transfers | Android reads these exclusions through the manifest on Android 12+ |
+| `app/src/main/res/drawable/diary.xml` | UI · launcher artwork | Android renders vector paths from the manifest icon |
+| `app/src/test/java/dev/track/DiaryTest.kt` | Utility · unit tests | JUnit 5 runs estimates, search, saves and dashboard. repository builds a mock DAO and API. Tests call Energy, Repository and DiaryModel and check results, writes and state changes |
+| `app/src/androidTest/java/dev/track/DeviceTest.kt` | Utility · Android tests | ComposeTestRule drives Diary with a real model and temporary Room database. input, tap, tab and waitFor operate controls. startDiary seeds a profile. close cancels work and closes Room. Tests return Unit or fail an assertion |
+
+README links the project overview, FEATURES compares products, DECISIONS explains defaults, ARCHITECTURE maps the layers and CHANGELOG records tests. AGENTS.md asks future contributors to update this guide alongside code. The guide is maintained manually.
+
+## How to run and test
+
+Follow the README setup, start a device in Android Studio and run these commands in PowerShell from the project root. On macOS or Linux replace .\gradlew.bat with ./gradlew.
+
+```powershell
+.\gradlew.bat clean assembleDebug
+.\gradlew.bat test
+.\gradlew.bat coverage
+.\gradlew.bat connectedAndroidTest
+.\gradlew.bat lint
+.\gradlew.bat installDebug
+```
+
+- **assembleDebug** produces app/build/outputs/apk/debug/app-debug.apk. **installDebug** copies it to a device. Open Track a Bit from the launcher.
+- **test** runs DiaryTest. estimates checks both formula offsets, low weight rejection, unit conversion, MET energy and macro totals. search checks incomplete data, missing results, a good result and network failure. saves checks portion scaling and DAO calls. dashboard watches the initial, updated and previous day states.
+- **coverage** measures executable lines of domain and data Kotlin classes with debug unit tests. Open app/build/reports/jacoco/coverage/html/index.html. Divide covered lines by covered plus missed. Check each package against 70%. Device tests are separate.
+- **connectedAndroidTest** needs a running device. history checks ordering and deletion. onboardingAndFood exercises the banana example. movementAndWater checks water, workout, date navigation and chart creation. lookupAndSettings checks a simulated product response, removal, theme, units and goal changes.
+- **lint** checks Android code, resources and configuration. Open app/build/reports/lint-results-debug.html. Other reports are under app/build/reports/tests and app/build/reports/androidTests.
+
+## Glossary
+
+- **kcal** means a food calorie. **kJ** means kilojoules, another energy unit.
+- **BMR** means basal metabolic rate. It estimates daily energy at rest.
+- **Mifflin–St Jeor** is the equation that estimates BMR from weight, height, age and sex.
+- **TDEE** means total daily energy expenditure. Here it is BMR times the activity factor.
+- **Activity factor** estimates typical movement. **Goal adjustment** changes that estimate for loss, maintenance or gain.
+- **Macros** are macronutrients. Protein and carbohydrates (carbs) contribute about 4 kcal per gram. Fat contributes about 9.
+- **MET** means metabolic equivalent of task. It compares an activity's energy use with rest.
+- **Serving** is the amount eaten. The app scales a 100 g reference to that amount.
+- **Metric** uses kilograms (kg), grams (g), centimetres (cm) and millilitres (ml). **Imperial** here uses pounds (lb) and inches (in) for body measurements.
+- **ISO date** means year-month-day, such as 2026-12-15. This format sorts in calendar order.
+- **UI** means user interface. **Activity** is the Android window host.
+- **Compose** is Android's Kotlin UI toolkit. A **composable** describes part of a screen. **Recomposition** reruns affected UI code when state changes.
+- **Material 3** supplies components and theme colors. **Vico** draws the weight chart.
+- **MVVM** means Model, View, ViewModel. The model supplies data and rules, the view draws them and the ViewModel prepares state.
+- **Unidirectional flow** means taps go to the model and updated state comes back to the UI.
+- **Coroutine** is work that can pause. A **suspend function** can wait without blocking a thread. **viewModelScope** cancels its work when the ViewModel is cleared.
+- **Flow** delivers values over time. **StateFlow** keeps the latest value. **SharedFlow** broadcasts messages to listeners. **combine** builds a value from the latest inputs.
+- **Repository** is the single place the model asks for stored or remote data.
+- **Room** generates database access code over SQLite, an on-device database. An **entity** describes a table. A **primary key** identifies one row.
+- **DAO** means data access object. It defines database operations. **Upsert** inserts a new row or updates one with the same key.
+- **DI** means dependency injection. Objects receive their helpers from outside. **Hilt** automates that wiring. A **Hilt module** tells it how to create dependencies. **Singleton** means one shared instance per component.
+- **API** means an interface another program can call. **HTTP** carries web requests. **JSON** represents structured text. **Retrofit** maps Kotlin calls to requests, **OkHttp** sends them and **Gson** reads the JSON.
+- **Open Food Facts** is a community product catalogue. **ODbL** is its open database license.
+- **SDK** is a set of development tools. **API level** identifies Android platform features. **APK** is the installable package. **AVD** is a virtual Android device.
+- **JDK** supplies Java build tools. The **JVM** runs compiled Java and Kotlin on a computer. **Gradle** builds the app. **KSP** lets libraries generate Kotlin code at build time.
+- **JUnit** runs tests. **MockK** imitates collaborators. **Turbine** checks Flow emissions. **ComposeTestRule** launches a UI and lets tests interact with it.
+- **JaCoCo** counts code reached by tests. **Lint** finds potential problems without running the app.
+
+## Common interview questions
+
+1. **What did you build?** I built a daily diary that tracks meals, water, workouts and weight. I can use it offline.
+2. **Why Room?** I wanted saved rows to drive the screen. Room also checks my database queries during the build.
+3. **Why use a ViewModel?** I keep the date and daily totals outside the activity. I can test them without drawing a screen.
+4. **How do you avoid counting a banana twice?** I store the reusable food separately and sum only Food rows.
+5. **How do you calculate the goal?** I estimate resting energy, multiply by usual activity, then adjust for the chosen goal.
+6. **Why keep workout calories separate?** My activity factor already accounts for movement. Adding workouts again could count some activity twice.
+7. **What if search fails?** I show a message and leave manual entry available. Existing meals stay in Room.
+8. **Why inject dependencies?** I can give the same repository a real API on the phone and a fake one during tests.
+9. **How do you test the dashboard?** I feed it a new list, check the remaining calories, then change the date and check that the old meal disappears.
+10. **What would you improve first?** I would query one day at a time. Right now a single new glass of water makes Room return the full history.
+
+## Known limitations and next steps
+
+- Search depends on external data. The main UI test uses a predictable response. LaunchTest also supports a live query. Check real products separately.
+- The app reads all rows. Large histories need date queries, indexes and scrolling lists that render visible items only.
+- The chart spaces readings equally. A week-long gap looks like a day. Weight logs do not change profile weight.
+- The app uses simplified estimates and adult input limits. It cannot personalize clinical nutrition goals. Food and water remain metric.
+- Saved definitions have no edit screen. Remove and re-enter an incorrect diary row. Navigation away from a form can discard unsaved fields.
+- Keep testing upgrades from the previous Room schema. A migration updates existing tables without losing the diary.
+
+
+
+
+## Barcode lookup
+
+In Logging.kt, Food opens Google Code Scanner, a Google Play services interface to ML Kit (a machine learning library). The scanner returns a code or cancels. The app accepts only 8–14 digits from the scanner. Camera frames stay out of the repository. Google Play services may need a component download.
+
+DiaryModel.search accepts digits typed into Product too. In data/Repository.kt, Repository.search routes numeric codes to FoodApi.lookup. It sends the digits to Open Food Facts and gets a Lookup object with one optional Product. The same nutrient checks apply. DiaryTest.barcode uses a fake product and checks that text search was never called. Physical scanning needs a compatible camera and Google Play services.
+
+### Export.kt · Utility and UI · Save a CSV copy
+
+MainActivity.kt calls **ExportButton** with Room history from Storage.kt. It starts a coroutine on tap and displays the resulting path or error. **exportDiary** takes Context and entries and writes a file on the device on an IO thread. On Android 10+ the file appears in Downloads. Older devices use app-specific external storage. Anyone with file access may read this unencrypted copy.
+
+**csv** maps entries to comma-separated values (CSV), one row per event with units. It skips reusable definitions. **quote** escapes quotation marks and prefixes formula-like names to prevent spreadsheet execution. DiaryTest.export verifies escaping, units and filtering.
+
+### Streaks
+
+Dashboard calls **streak** in DiaryModel.kt with history and the selected day. It returns the number of consecutive days ending on that date with at least one Food row. It stops at the first gap. DiaryTest.mealStreak checks duplicates, missing dates and saved recipes. No separate counter is stored.
+
+### Updates.kt · UI and utility · Home screen and weekly reports
+
+Uses DiaryModel.kt, Storage.kt, MainActivity.kt and Tracker.kt. MainActivity and AndroidManifest.xml call into it. DiaryTest.widget and week test the text and date boundaries.
+
+- **Services.diary** exposes the shared DAO through Hilt. The **dao** helper takes Android Context and retrieves it. **openDiary** builds a PendingIntent, an action Android can launch later.
+- **TodayWidget.onUpdate** receives widget IDs and reads Room in the background. **render** takes Context and today's Day and updates installed widgets. **todayText** returns calories eaten and left. MainActivity refreshes it when state changes. Adding a widget makes these figures visible on the home screen.
+- **weekly** takes history and today's date. It counts distinct meal dates and sums food calories for the previous seven full days. **SummaryWorker.doWork** reads Room, checks permission and posts a private notification. It returns a WorkManager result.
+- **WeeklyOptions** displays the schedule status. A tap requests notification permission where needed, creates one recurring job or cancels it. WorkManager is Android's scheduler for persistent background tasks. Delivery time depends on the OS.
+- `app/src/main/res/xml/widget.xml` is UI configuration referenced by the manifest. It asks Android for updates every 30 minutes. `app/src/main/res/layout/today.xml` is the UI template. The widget fills its text and tap action.
+
+### Health.kt · UI and data · Exchange records with Health Connect
+
+Health Connect is Android's on-device health data service. Other apps can access shared records if the user grants them permission. MainActivity calls HealthPanel on Move. AndroidManifest.xml registers the permission explanation. This code uses Entry from Storage.kt and Day and DiaryModel from DiaryModel.kt.
+
+- **PrivacyActivity.onCreate** takes saved state and displays the data policy. **permissions** collects the read and write permissions for steps, exercise and weight.
+- **HealthPanel** takes Day and model. It records steps in Room even without Health Connect. With permission it can read the chosen day or submit one selected row. Its **runAction** starts a coroutine and displays a message or error.
+- **healthReport** takes a client and date. It returns text with aggregate steps, weights and workouts. The report stays in memory. It does not add imported records to Room or automatically send them back.
+- **toHealth** takes an Entry and a calendar date and time with a time zone. It returns a manual Health Connect record. A weight is a point in time. A workout starts the recorded duration before the end time. Steps cover midnight to the chosen time. A stable client record ID identifies repeat submissions. DiaryTest.healthRecords checks all three conversions.
+- Step rows use count as the amount. The diary shows them on Day. CSV uses count as the unit. Only send one step total per day. Different rows can overlap. A deletion in Room leaves the shared copy intact.
+
+## Additional checks before release
+
+Use a device with Play services to scan a real barcode. Try permission denial and approval with Health Connect. Check a write in the system app, then read that day. Health reports currently read one page of weights and sessions. Confirm a widget refresh after midnight and weekly delivery after seven days. Test export on Android 8 and Android 10+. Unit tests cover the transformations, not those platform integrations.
+
+### app/src/androidTest/java/dev/track/LaunchTest.kt · Utility · Verify the real app starts
+
+**LaunchTest.opensRealDiary** takes no arguments. The Android test runner opens MainActivity with Tracker, Hilt and the on-device database. It waits for the diary heading. With the optional live flag it calls Wiring.api and Repository.search with the fixed word oats. It fails if no complete matches arrive. It never uploads diary data or saves search results. DeviceTest.movementAndWater also checks on-device step logging.
+
+Run the optional network check with an internet-connected emulator.
+
+```powershell
+.\gradlew.bat clean assembleDebug test coverage connectedAndroidTest lint --continue '-Pandroid.testInstrumentationRunnerArguments.live=true'
+```
+
+The normal command leaves live search off so it works without an external service. Run the APK in Android Studio for a visible session.
+
+## Goal planning and dashboard files
+
+### Plan.kt · UI · Build a personal goal
+
+MainActivity calls **ProfileForm**. On Day tap Edit goal, or open Profile. Choose Lose or Gain and enter the weight you want to reach in kg or lb. The planner subtracts current weight from target weight. It rejects a gain target below or equal to current weight and a loss target above or equal to current weight. Reopening the form adds the stored signed change to the saved starting weight. Choose a duration or calendar deadline. The form shows the calculated weight difference, maintenance and an estimated daily limit. Maintain skips the weight and deadline inputs. **NumberBox** renders a labelled numeric field and passes edits to its callback. **Panel** wraps related controls in a rounded surface. Overview.kt uses Panel too.
+
+Set my own replaces the estimate with a recurring or today-only amount. Save profile sends the new Profile to DiaryModel. Saving a new plan replaces the previous settings. A today-only limit reverts to the estimated plan tomorrow. A recurring custom limit remains until edited. The app keeps one current plan and has no archive of past limits.
+
+### Overview.kt · UI · Display progress
+
+MainActivity calls **Brand** for the logo and **NavGlyph** with a tab index to draw the navigation icons. Dashboard calls **EnergyOverview** with Day, Profile and an edit callback. It draws the calorie ring, consumed amount, remaining or excess and an Edit goal shortcut. **Macro** draws one nutrient bar using its label, grams eaten, target and color. These functions do not change storage.
+
+### Plan calculations and persistence
+
+Energy.kt adds **dailyChange**. Multiply signed kg by 7,700 and divide by days to the deadline. Round and limit the adjustment to ±500 kcal/day. This is a rough planning rule. Actual weight change varies and the app cannot promise a deadline. For example, 2 kg lost over 56 days gives −275 kcal/day. The estimate stays at the saved adjustment until the deadline. The app does not automatically recalculate using weigh-ins.
+
+Storage.kt adds **DiaryDb.planMigration**. Tracker.kt registers it. It adds five optional columns without deleting version 1 diaries. Old adjustments remain active until a new plan is saved. **Profile.goal** now accepts a date and chooses the applicable custom limit, estimated plan or maintenance. Day passes its selected date, as does the dashboard. Nutrition targets follow the same budget.
+
+DiaryTest.goalTimeline covers signed changes, caps, invalid durations and overrides. DeviceTest.personalPlan checks the shortcut, an invalid direction, a target of 78 kg from 80 kg over eight weeks, a one-day limit and reopening the form. lookupAndSettings now enters a target weight in pounds and a duration. onboardingAndFood checks the Gender label.
+
+### Food actions
+
+Logging.kt renders **FoodActions** above the meal choices. It receives the selected mode, preview status and a tap callback. Search opens product search. Camera launches Android's preview contract. The returned thumbnail stays in memory for manual entry and is discarded when the screen closes. It does not estimate calories or send the photo to a server. Barcode opens the Play services scanner and offers a numeric field for manual lookup. Plan.kt's **NumberBox** accepts a maximum length so up to 14 digits fit. **DiaryModel.clearResults** cancels pending requests and clears old matches when switching lookup modes. DeviceTest.lookupAndSettings checks that all three actions are visible.
+
+### BurnTracker.kt · UI and data · Read active calories
+
+Overview.kt calls **BurnTracker** with the selected Day. It shows calories burned under calories left. Connect asks Android for read access to active calories alone. Move's six permissions stay separate. Health.kt explains the extra read in PrivacyActivity. AndroidManifest.xml declares READ_ACTIVE_CALORIES_BURNED.
+
+**readBurned** takes a Health Connect client and date. It checks permission, then requests the active energy total from midnight to the next midnight in the device time zone. It converts the result to kcal. **BurnStatus** distinguishes access, empty results, successful reads, errors, startup and unavailable devices. **BurnReading.displayed** returns the rounded reading or Day.workoutKcal from DiaryModel.kt. A real zero stays zero. Missing data uses the sum of recorded workouts for that day only.
+
+**Active calories** are energy spent on activity above resting needs. Workout estimates only cover entered sessions. The two figures can overlap, so the app uses one source at a time. The food allowance stays unchanged. The reading stays in memory. Sync rereads the selected day. Returning to the dashboard refreshes it. Today also refreshes once a minute while visible. No background access or calorie writes are requested.
+
+DiaryTest.burnedCalories uses a simulated Health Connect client to check permission denial, missing data, a reading, zero and the unchanged food budget. DeviceTest.movementAndWater checks the workout fallback on an emulator without a connected source.
+
+## Latest verification
+
+The active calorie update passed 12 unit tests and 6 Android 15 emulator tests. Android lint passed. JaCoCo measured 13 of 13 domain lines (100%) and 39 of 47 data lines (83%). The earlier database upgrade preserved the saved profile. The live food query passed in an earlier run and was not repeated for this update.
+
+To check the remaining integration, use a device with active energy records. Tap Connect on Day, allow read access and compare the total with Health Connect for the same date. Check that Sync refreshes the value without changing calories left. A physical wearable was not part of the automated tests.

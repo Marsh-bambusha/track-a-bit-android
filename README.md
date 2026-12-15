@@ -1,0 +1,50 @@
+# Track a Bit
+
+An offline-first Android app for tracking meals, daily calorie targets, hydration, workouts and weight trends. Built with Kotlin, Jetpack Compose, Material 3 and Room.
+
+## Features
+
+- **Daily dashboard** — See calories remaining, calories burned, macro progress, water intake and meal streaks.
+- **Goal planner** — Set a target weight and date, review an estimate or choose a personal limit for today or every day.
+- **Food diary** — Search products, scan a barcode, type its digits or create reusable foods. Camera provides a temporary meal photo for manual entry.
+- **Activity and weight** — Log exercise and steps, chart weigh-ins and exchange selected records with Health Connect.
+- **Extras** — Add a home-screen widget, enable weekly summaries or export diary entries to CSV.
+
+## Getting started
+
+Open the project in Android Studio. Install Android SDK Platform 37, Build Tools 36.0.0 and Platform Tools using SDK Manager. Select JDK 21 for Gradle and sync the project. Start an emulator or connect an Android 8.0 or newer device, then choose **Run**.
+
+The included Gradle wrapper also supports command-line builds from the project root.
+
+| Task | macOS and Linux | Windows PowerShell |
+|---|---|---|
+| Build debug APK | `./gradlew assembleDebug` | `.\gradlew.bat assembleDebug` |
+| Install on a device | `./gradlew installDebug` | `.\gradlew.bat installDebug` |
+| Unit tests and coverage | `./gradlew test coverage` | `.\gradlew.bat test coverage` |
+| Android tests | `./gradlew connectedAndroidTest` | `.\gradlew.bat connectedAndroidTest` |
+| Android lint | `./gradlew lint` | `.\gradlew.bat lint` |
+
+The debug APK is generated in `app/build/outputs/apk/debug/`. Android tests require a running device or emulator.
+
+## Privacy and integrations
+
+The diary stays on the device. Product lookup sends the product name or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition.
+
+On Day, tap **Connect** beside calories burned to allow read-only access to active calories. A compatible fitness app must write active energy to Health Connect. The dashboard refreshes while visible and offers a manual sync. Without a reading it shows a workout estimate. The food allowance stays unchanged. Health Connect access requires permission. Other authorized apps may read submitted records. CSV exports are unencrypted and should be handled as private data. Energy estimates are approximate and are not medical advice.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Compose] -->|events| VM[DiaryModel]
+  VM --> R[Repository]
+  R --> DB[(Room)]
+  R -->|optional search| OFF[Open Food Facts]
+  DB -->|Flow via repository| VM
+  VM -->|daily state| UI
+  VM --> E[Energy calculations]
+```
+
+## Documentation
+
+[Code guide](CODE_GUIDE.md) · [Architecture](ARCHITECTURE.md) · [Design decisions](DECISIONS.md) · [Feature research](FEATURES.md) · [Changelog](CHANGELOG.md)

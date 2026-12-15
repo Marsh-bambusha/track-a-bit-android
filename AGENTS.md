@@ -1,0 +1,1 @@
+Whenever code, tests or build configuration change, update CODE_GUIDE.md in the same change. Keep paths, symbols, inputs, outputs, side effects, dependency directions, walkthrough, glossary, commands, limitations and practice answers accurate. Record verification results in CHANGELOG.md. Never put real health data in tests or logs.
