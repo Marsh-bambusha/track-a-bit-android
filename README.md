@@ -1,5 +1,11 @@
 # Track a Bit
 
+**[Download Track a Bit for Android (APK)](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest/download/Track-a-Bit.apk)** · [Release notes and checksum](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest)
+
+On Android 8.0 or newer, open this page on your phone, tap the download link, open **Track-a-Bit.apk** and choose **Install**. No GitHub account or development tools are required.
+
+If you previously installed a debug build, read the release notes before uninstalling it. Removing the app erases its diary.
+
 An offline-first Android app for tracking meals, daily calorie targets, hydration, workouts and weight trends. Built with Kotlin, Jetpack Compose, Material 3 and Room.
 
 ## Features
@@ -10,7 +16,7 @@ An offline-first Android app for tracking meals, daily calorie targets, hydratio
 - **Activity and weight** — Log exercise and steps, chart weigh-ins and exchange selected records with Health Connect.
 - **Extras** — Add a home-screen widget, enable weekly summaries or export diary entries to CSV.
 
-## Getting started
+## Build from source
 
 Open the project in Android Studio. Install Android SDK Platform 37, Build Tools 36.0.0 and Platform Tools using SDK Manager. Select JDK 21 for Gradle and sync the project. Start an emulator or connect an Android 8.0 or newer device, then choose **Run**.
 

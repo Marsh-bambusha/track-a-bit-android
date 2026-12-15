@@ -107,6 +107,10 @@ README links the project overview, FEATURES compares products, DECISIONS explain
 
 ## How to run and test
 
+**On a phone** — [Download the signed APK](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest/download/Track-a-Bit.apk) from GitHub Releases. Open the file on Android 8.0 or newer and tap Install. The APK is the app installer. The source archives are for developers.
+
+**Release signing** — The release certificate identifies the signer. Android requires compatible signing keys for updates. A debug install uses another key. Uninstalling it deletes saved data. Export any records you want to keep first. The app does not import CSV files. Keep release keys outside version control and use the same release key and a higher version code for each update.
+
 Follow the README setup, start a device in Android Studio and run these commands in PowerShell from the project root. On macOS or Linux replace .\gradlew.bat with ./gradlew.
 
 ```powershell
