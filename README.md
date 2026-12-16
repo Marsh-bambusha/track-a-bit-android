@@ -1,5 +1,7 @@
 # Track a Bit
 
+> Energy estimates are approximate and are not medical advice.
+
 **[Download Track a Bit for Android (APK)](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest/download/Track-a-Bit.apk)** · [Release notes and checksum](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest)
 
 On Android 8.0 or newer, open this page on your phone, tap the download link, open **Track-a-Bit.apk** and choose **Install**. No GitHub account or development tools are required.
@@ -10,10 +12,10 @@ An offline-first Android app for tracking meals, daily calorie targets, hydratio
 
 ## Features
 
-- **Daily dashboard** — See calories remaining, calories burned, macro progress, water intake and meal streaks.
+- **Day (dashboard)** — See calories remaining, calories burned, macro progress, water intake and meal streaks.
 - **Goal planner** — Set a target weight and date, review an estimate or choose a personal limit for today or every day.
 - **Food diary** — Search products, scan a barcode, type its digits or create reusable foods. Camera provides a temporary meal photo for manual entry.
-- **Activity and weight** — Log exercise and steps, chart weigh-ins and exchange selected records with Health Connect.
+- **Move** — Log workouts and steps, read or send selected data with Health Connect, and chart weigh-ins in the **Weight** tab.
 - **Extras** — Add a home-screen widget, enable weekly summaries or export diary entries to CSV.
 
 ## Build from source
@@ -36,7 +38,14 @@ The debug APK is generated in `app/build/outputs/apk/debug/`. Android tests requ
 
 The diary stays on the device. Product lookup sends the product name or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition.
 
-On Day, tap **Connect** beside calories burned to allow read-only access to active calories. A compatible fitness app must write active energy to Health Connect. The dashboard refreshes while visible and offers a manual sync. Without a reading it shows a workout estimate. The food allowance stays unchanged. Health Connect access requires permission. Other authorized apps may read submitted records. CSV exports are unencrypted and should be handled as private data. Energy estimates are approximate and are not medical advice.
+On Day, tap **Connect** beside calories burned to grant read-only access to active calories. On Move, **Connect health data** requires read and write access for steps, workouts and weight before enabling Health Connect actions.
+
+- **Reads** — Day shows active calories burned for the selected date when a compatible fitness app has written that data to Health Connect. Day refreshes while visible and offers a manual sync. Without a reading it shows a workout estimate. The food allowance stays unchanged. On Move, **Read selected day** shows total steps, workout sessions and weight readings for the selected date.
+- **Writes** — On Move, tap **Send** on a selected diary entry to write a step count, workout session or weight reading to Health Connect.
+
+Other authorized apps may read submitted records.
+
+CSV exports are unencrypted and should be handled as private data. Energy estimates are approximate and are not medical advice.
 
 ## Architecture
 
