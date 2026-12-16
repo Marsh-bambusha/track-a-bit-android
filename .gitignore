@@ -22,3 +22,4 @@ local.properties
 keystore.properties
 secrets.properties
 google-services.json
+/VERIFICATION_LOG.md

@@ -2,7 +2,7 @@
 
 > Energy estimates are approximate and are not medical advice.
 
-**[Download Track a Bit for Android (APK)](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest/download/Track-a-Bit.apk)** · [Release notes and checksum](https://github.com/Marsh-bambusha/track-a-bit-android/releases/latest)
+**[Download Track-a-Bit.apk v1.1.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.1.0/Track-a-Bit.apk)** · Latest release
 
 On Android 8.0 or newer, open this page on your phone, tap the download link, open **Track-a-Bit.apk** and choose **Install**. No GitHub account or development tools are required.
 
@@ -11,6 +11,8 @@ If you previously installed a debug build, read the release notes before uninsta
 An offline-first Android app for tracking meals, daily calorie targets, hydration, workouts and weight trends. Built with Kotlin, Jetpack Compose, Material 3 and Room.
 
 ## Features
+
+*Health Connect step sync, wearable data, camera capture, and physical barcode scanning are being tested on real devices.*
 
 - **Day (dashboard)** — See calories remaining, calories burned, steps, tappable macro breakdowns, water intake and a seven-day meal streak.
 - **Goal planner** — Set a target weight and date, review an estimate or choose a personal limit for today or every day.
@@ -47,6 +49,12 @@ On Day, tap **Connect** beside calories burned to grant read-only access to acti
 Other authorized apps may read submitted records.
 
 CSV exports are unencrypted and should be handled as private data. Energy estimates are approximate and are not medical advice.
+
+## Data sources
+
+- [Katori recipe preparations (128 items)](https://getkatori.com/data) — License: CC BY 4.0
+- [Indian Packaged Foods (636 usable records)](https://data.mendeley.com/datasets/rhswn9z9xr/1) — License: CC BY 4.0
+- [PackSense India product records (6,580 rows from Open Food Facts)](https://huggingface.co/datasets/PackSense/packsense-india) — License: Open Database License (ODbL 1.0)
 
 ## Architecture
 
