@@ -56,9 +56,9 @@ flowchart LR
   VM --> R[Repository]
   R --> DB[(Room)]
   R -->|optional search| OFF[Open Food Facts]
-  DB -->|Flow via repository| VM
+  DB -->|Flow| VM
   VM -->|daily state| UI
-  VM --> E[Energy calculations]
+  VM --> E[Energy]
 ```
 
 ## Documentation
