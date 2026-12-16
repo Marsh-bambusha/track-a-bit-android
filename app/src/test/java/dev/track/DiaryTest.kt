@@ -15,6 +15,35 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryTest {
+    @Test fun recipePortionAndMealWeek() {
+        val ingredient = Ingredient("Test food", 200.0, Nutrition(100.0, 10.0, 5.0, 2.0))
+        val recipe = Recipe("Test batch", 4.0, listOf(ingredient))
+        val logged = recipe.portion(today.toString(), "Lunch", 1.5)
+        assertEquals(75.0, logged.amount)
+        assertEquals(Nutrition(75.0, 7.5, 3.75, 1.5), logged.nutrients)
+        assertThrows(IllegalArgumentException::class.java) { recipe.portion(today.toString(), "Lunch", 5.0) }
+        assertEquals(recipe.ingredients, RecipeConverters().decodeIngredients(RecipeConverters().encodeIngredients(recipe.ingredients)))
+        val week = mealWeek(Day(user, listOf(logged, logged.copy(day = today.minusDays(6).toString())), today))
+        assertEquals(7, week.size)
+        assertEquals(listOf(true,false,false,false,false,false,true), week.map { it.second })
+    }
+
+    @Test fun dailyStepsReadsOnlyAfterPermission() = runTest {
+        val client = mockk<androidx.health.connect.client.HealthConnectClient>()
+        val controller = mockk<androidx.health.connect.client.PermissionController>()
+        every { client.permissionController } returns controller
+        coEvery { controller.getGrantedPermissions() } returns emptySet()
+        assertEquals(BurnStatus.NEEDS_ACCESS, readDailySteps(client, today).status)
+        coVerify(exactly = 0) { client.aggregate(any()) }
+        coEvery { controller.getGrantedPermissions() } returns setOf("android.permission.health.READ_STEPS")
+        val result = mockk<androidx.health.connect.client.aggregate.AggregationResult>()
+        val metric = androidx.health.connect.client.records.StepsRecord.COUNT_TOTAL
+        every { result[metric] } returns 1234L
+        coEvery { client.aggregate(any()) } returns result
+        assertEquals(StepReading(BurnStatus.SYNCED, 1234), readDailySteps(client, today))
+        every { result[metric] } returns null
+        assertEquals(BurnStatus.EMPTY, readDailySteps(client, today).status)
+    }
     private val dao=mockk<DiaryDao>(relaxed=true)
     private val api=mockk<FoodApi>()
     private val user=Profile(30,180.0,80.0,true,1.2,0,2000,false,false)
@@ -24,7 +53,9 @@ class DiaryTest {
     private fun repository():Repository {
         every { dao.profile() } returns flowOf(user)
         every { dao.history() } returns rows
-        return Repository(dao,api)
+        return Repository(dao,api,IndianFoodCatalog {
+            listOf("Dal makhani (home)\t108\t4.9\t12.8\t4.6", "Invalid\tNaN\t0\t0\t0")
+        })
     }
     @Test fun healthRecords() {
         val end=today.atTime(12,0).atZone(java.time.ZoneOffset.UTC)
@@ -116,6 +147,25 @@ class DiaryTest {
         assertTrue(repo.search("empty").getOrThrow().isEmpty())
         assertTrue(repo.search("bad").isFailure)
         assertEquals(banana.nutrients,repo.search(" fruit ").getOrThrow().single().nutrients)
+    }
+    @Test fun indianSearchUsesOfflineCatalog()=runTest {
+        val repo=repository()
+        val dal=repo.search("  MAKHANI dal ",indianOnly=true).getOrThrow().single()
+        assertEquals("Dal makhani (home)",dal.name)
+        assertEquals(Nutrition(108.0,4.9,12.8,4.6),dal.nutrients)
+        assertTrue(repo.search("invalid",indianOnly=true).getOrThrow().isEmpty())
+        assertTrue(repo.search("..",indianOnly=true).getOrThrow().isEmpty())
+        coVerify(exactly=0) { api.search(any()) }
+        coVerify(exactly=0) { api.lookup(any()) }
+    }
+    @Test fun foodPickerOnlineSearchUsesGlobalProductNames()=runTest {
+        coEvery { api.search("Maggi") } returns Response(
+            listOf(Product("Maggi", Facts(450.0, 8.0, 62.0, 18.0))),
+        )
+        val result = repository().searchOnlineForPicker(" Maggi ").getOrThrow()
+        assertEquals("Maggi", result.single().name)
+        coVerify(exactly=1) { api.search("Maggi") }
+        coVerify(exactly=0) { api.lookup(any()) }
     }
     @Test fun saves()=runTest {
         val repo=repository()

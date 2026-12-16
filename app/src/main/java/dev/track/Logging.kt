@@ -30,6 +30,7 @@ import dev.track.domain.*
     val meals=listOf("Breakfast","Lunch","Dinner","Snacks")
     var meal by rememberSaveable { mutableIntStateOf(0) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     var photo by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var digits by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
@@ -40,7 +41,7 @@ import dev.track.domain.*
     FoodActions(mode,photo!=null) { action ->
         message=""
         when(action) {
-            0 -> { mode=1;model.clearResults() }
+            0 -> { model.clearResults(); searchOpen = true }
             1 -> try { camera.launch(null) }
                 catch(e:android.content.ActivityNotFoundException){message="No camera app available. Enter the food manually."}
                 catch(e:SecurityException){message="Camera unavailable. Enter the food manually."}
@@ -62,8 +63,13 @@ import dev.track.domain.*
     }
     if(message.isNotBlank()) Text(message)
     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        FilterChip(mode==0,{mode=0},{Text("Manual")})
+        FilterChip(mode==0,{mode=0},{Text("Custom food")})
         FilterChip(mode==2,{mode=2},{Text("Saved")})
+        FilterChip(mode==4,{model.clearResults();mode=4},{Text("Recipes")})
+    }
+    if (mode == 4) {
+        RecipeScreen(day, model, meals, meal)
+        return
     }
     if(mode==0 && photo!=null) {
         Image(photo!!.asImageBitmap(),"Meal preview",Modifier.fillMaxWidth().height(130.dp))
@@ -78,6 +84,20 @@ import dev.track.domain.*
     fun log(item:Entry,custom:Boolean=false) {
         model.add(item.copy(id=0,day=day.date.toString(),kind="Food",meal=meals[meal],amount=amount),custom)
     }
+    if (searchOpen) {
+        FoodSearchWindow(model, meals, meal, grams, onClose = {
+            model.clearResults()
+            searchOpen = false
+        }, onCreateCustom = {
+            model.clearResults()
+            mode = 0
+            searchOpen = false
+        }) { food, serving, mealIndex ->
+            model.add(food.copy(id=0, day=day.date.toString(), kind="Food", meal=meals[mealIndex], amount=serving))
+            model.clearResults()
+            searchOpen = false
+        }
+    }
     if(mode==0) {
         val name by field("Food name")
         Text("Nutrition per 100 g")
@@ -87,30 +107,46 @@ import dev.track.domain.*
         val fat by field("Fat (g)")
         val n=Nutrition(calories.toDoubleOrNull()?:-1.0,protein.toDoubleOrNull()?:-1.0,
             carbs.toDoubleOrNull()?:-1.0,fat.toDoubleOrNull()?:-1.0)
+        if (valid && n.valid()) NutritionDetails("Selected portion", n * (amount / 100.0))
+        OutlinedButton({
+            model.saveCustomFood(name, n)
+            mode = 2
+        }, enabled = name.isNotBlank() && n.valid()) { Text("Save custom food") }
         Button({log(Entry("","Food",name.trim(),100.0,n),true)},enabled=valid && name.isNotBlank() && n.valid()) {
             Text("Log and save food")
         }
     } else {
         val state by model.searchState.collectAsStateWithLifecycle()
 
-        if(mode==1 || mode==3) {
-            Text("Open Food Facts · ODbL")
-            if(mode==1) {
-                val query by field("Product")
-                Button({model.search(query)},enabled=query.isNotBlank() && state.message!="Searching…"){Text("Find products")}
-            } else {
+        if(mode==3) {
+                Text("Open Food Facts · ODbL")
                 NumberBox("Barcode number",digits,14){ digits=it }
                 Button({model.search(digits)},enabled=digits.matches(Regex("[0-9]{8,14}")) && state.message!="Searching…"){Text("Look up barcode")}
-            }
             if(state.message.isNotBlank()) Text(state.message)
         }
-        val items=if(mode!=2) state.foods else day.history.filter { it.kind=="Recipe" }.distinctBy { it.name }
-        if(mode==2 && items.isEmpty()) Text("Manual entries appear here for reuse.")
-        items.forEach { item ->
+        val items=if(mode!=2) state.foods else day.history.filter { it.kind=="Recipe" }
+            .sortedByDescending { it.id }.distinctBy { it.name.lowercase(java.util.Locale.ROOT) }
+        if(mode==2 && items.isEmpty()) Text("Custom foods appear here for reuse.")
+        @Composable fun FoodMatch(item: Entry) {
             Text(item.name)
             with(item.nutrients) { Text("${kcal.pretty()} kcal · P ${protein.pretty()} · C ${carbs.pretty()} · F ${fat.pretty()} g per 100 g") }
+            if (valid) NutritionDetails("Selected portion", item.nutrients * (amount / 100.0))
             OutlinedButton({log(item)},enabled=valid){Text("Log serving")}
         }
+        items.forEach { FoodMatch(it) }
+    }
+}
+
+@Composable internal fun FoodSearchSources() {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    Text("After you pause typing, search text can be sent to Open Food Facts.")
+    TextButton({ links.openUri("https://world.openfoodfacts.org/") }) { Text("Open Food Facts (ODbL)") }
+    TextButton({ links.openUri("https://getkatori.com/data") }) { Text("Katori recipe data (CC BY 4.0)") }
+    TextButton({ links.openUri("https://data.mendeley.com/datasets/rhswn9z9xr/1") }) {
+        Text("Indian Packaged Foods dataset (CC BY 4.0)")
+    }
+    TextButton({ links.openUri("https://huggingface.co/datasets/PackSense/packsense-india") }) {
+        Text("PackSense / Open Food Facts data (ODbL)")
     }
 }
 @Composable fun Exercise(day:Day,p:Profile,model:DiaryModel) {
@@ -177,5 +213,5 @@ fun weightLabel(value:Double,p:Profile)= (value/kg(1.0,p.imperial)).pretty()+if(
             }
         }
     }
-    Text("Search sends a name or barcode to Open Food Facts. Camera gives a local reference photo.",style=MaterialTheme.typography.bodySmall)
+    Text("Search by food name. Camera gives a reference photo.",style=MaterialTheme.typography.bodySmall)
 }

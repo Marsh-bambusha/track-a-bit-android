@@ -104,7 +104,6 @@ fun Double.pretty()=String.format(Locale.US,"%.1f",this).removeSuffix(".0")
             FilledTonalButton({model.add(Entry(day.date.toString(),"Water","Water",amount.toDouble()))},Modifier.weight(1f)){Text("+ $amount ml")}
         } }
     }
-    Text("Meal streak  ·  ${streak(day.history,day.date)} days",style=MaterialTheme.typography.labelLarge)
     Title("Diary")
     if(day.rows.isEmpty()) Text("Add a meal, workout or weight to start this day.")
     day.rows.forEach { row ->

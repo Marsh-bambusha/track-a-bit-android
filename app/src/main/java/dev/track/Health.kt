@@ -19,7 +19,7 @@ import dev.track.data.Entry
 import java.time.*
 import kotlinx.coroutines.*
 
-private const val notice="Track a Bit reads steps, workouts and weight for the selected day. A separate optional permission reads active calories burned for the dashboard. This total stays in memory. Only entries you choose are copied to Health Connect. Other authorized apps may read them. Removing a diary row does not remove a Health Connect copy. Manage access and copies in Health Connect settings."
+private const val notice="Track a Bit reads steps, workouts and weight for the selected day. The Day screen can request read-only access to active calories and steps separately. These totals stay in memory. Only entries you choose on Move are copied to Health Connect. Other authorized apps may read them. Removing a diary row does not remove a Health Connect copy. Manage access and copies in Health Connect settings."
 class PrivacyActivity:ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)

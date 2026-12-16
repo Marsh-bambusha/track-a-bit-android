@@ -16,7 +16,10 @@ data class Day(val profile:Profile?, val history:List<Entry>, val date:LocalDate
     val workoutKcal=rows.filter { it.kind=="Workout" }.sumOf { it.energy }
     val remaining=(profile?.goal(date)?.kcal?:0.0)-eaten.kcal
 }
-data class Results(val foods:List<Entry> = emptyList(), val message:String="")
+data class Results(
+    val foods: List<Entry> = emptyList(),
+    val message: String = "",
+)
 @HiltViewModel
 class DiaryModel @Inject constructor(private val repo:Repository):ViewModel() {
     private val date=MutableStateFlow(LocalDate.now())
@@ -32,13 +35,34 @@ class DiaryModel @Inject constructor(private val repo:Repository):ViewModel() {
         pending?.cancel()
         results.value=Results()
     }
-    fun search(query:String) {
+    fun search(query:String, indianOnly:Boolean=false) {
         pending?.cancel()
         pending=viewModelScope.launch {
             results.value=Results(message="Searching…")
-            results.value=repo.search(query).fold(
+            results.value=repo.search(query,indianOnly).fold(
                 { Results(it,if(it.isEmpty()) "No complete matches. Try manual entry." else "") },
                 { Results(message="Search unavailable. You can still enter food manually.") })
+        }
+    }
+
+    fun searchFoodPicker(query: String) {
+        clearResults()
+        if (query.trim().length < 2) return
+        pending = viewModelScope.launch {
+            delay(150)
+            val local = repo.search(query, indianOnly = true).getOrDefault(emptyList())
+            results.value = Results(local, "Checking online for more matches…")
+            // Keep catalog results responsive while batching online requests.
+            delay(1050)
+            results.value = repo.searchOnlineForPicker(query).fold(
+                { online ->
+                    val combined = (local + online).distinctBy {
+                        it.name.trim().lowercase(java.util.Locale.ROOT) to it.nutrients
+                    }
+                    Results(combined, if (combined.isEmpty()) "No matches. Try a different name." else "")
+                },
+                { Results(local, "Online search unavailable. Try again or enter the food manually.") },
+            )
         }
     }
     private fun write(operation:suspend ()->Unit) {
@@ -50,6 +74,11 @@ class DiaryModel @Inject constructor(private val repo:Repository):ViewModel() {
     }
     fun save(profile:Profile)=write { repo.save(profile) }
     fun add(row:Entry,custom:Boolean=false)=write { repo.record(row,custom) }
+    val recipes by lazy { repo.recipes() }
+    fun saveRecipe(recipe: Recipe) = write { repo.saveRecipe(recipe) }
+    fun logRecipe(recipe: Recipe, date: LocalDate, meal: String, servings: Double) =
+        write { repo.logRecipe(recipe, date.toString(), meal, servings) }
+    fun saveCustomFood(name: String, nutrition: Nutrition) = write { repo.saveCustomFood(name, nutrition) }
     fun remove(row:Entry)=write { repo.remove(row) }
 }
 

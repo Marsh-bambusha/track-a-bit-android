@@ -19,7 +19,7 @@ class DeviceTest {
     private val model=DiaryModel(Repository(dao,object:FoodApi {
         override suspend fun lookup(code:String)=Lookup(null)
         override suspend fun search(query:String)=Response(listOf(Product("Oats",Facts(350.0,12.0,60.0,6.0))))
-    }))
+    },IndianFoodCatalog.fromAssets(ApplicationProvider.getApplicationContext<android.app.Application>().assets)))
     @After fun close() { model.viewModelScope.cancel(); db.close() }
     @Test fun history()=runBlocking {
         val date="2026-12-01"
@@ -28,6 +28,10 @@ class DeviceTest {
         assertEquals(listOf("Weight","Workout","Food"),rows.map{it.kind})
         dao.remove(rows.first())
         assertEquals(2,dao.history().first().size)
+        val recipe = Recipe("Test batch", 3.0,
+            listOf(Ingredient("Test food", 100.0, dev.track.domain.Nutrition(90.0, 3.0, 2.0, 1.0))))
+        dao.addRecipe(recipe)
+        assertEquals(recipe.ingredients, dao.recipes().first().single().ingredients)
     }
     private fun input(label:String,value:String) {
         compose.onNodeWithText(label).performScrollTo().performTextReplacement(value)
@@ -74,8 +78,15 @@ class DeviceTest {
         compose.onNodeWithText("Camera").assertIsDisplayed()
         compose.onNodeWithText("Barcode").assertIsDisplayed()
         tap("Search")
-        input("Product","Oats")
-        tap("Find products")
+        val search = compose.onNodeWithText("Dish or product")
+        search.assertIsDisplayed().performTextReplacement("dal makhani")
+        waitFor("Dal makhani (home)")
+        compose.onNodeWithText("Dish or product").assertIsDisplayed()
+        search.performTextReplacement("reliance semolina suji")
+        waitFor("(Reliance) Semolina Suji Rawa")
+        search.performTextReplacement("test oat product")
+        waitFor("Oats")
+        compose.onNodeWithText("Oats").performClick()
         waitFor("Log serving")
         tap("Log serving")
         compose.waitUntil(10000) { model.day.value?.eaten?.kcal==350.0 }
@@ -98,6 +109,32 @@ class DeviceTest {
         compose.waitUntil(10000) { model.day.value?.profile?.let{it.imperial && it.dark && it.adjustment==249}==true }
         tab("Day")
         waitFor("Water · 0 / 2200 ml")
+    }
+    @Test fun mealDetailsAndRecipe() {
+        startDiary()
+        tab("Food")
+        tap("Recipes")
+        tap("Create recipe")
+        input("Recipe name", "Test bowl")
+        input("Total servings", "2")
+        tap("Enter ingredient manually")
+        input("Ingredient name", "Test grain")
+        input("Ingredient calories", "100")
+        input("Ingredient protein (g)", "10")
+        input("Ingredient carbs (g)", "10")
+        input("Ingredient fat (g)", "2")
+        tap("Add manual ingredient")
+        tap("Save recipe")
+        waitFor("Use recipe")
+        tap("Use recipe")
+        input("Servings eaten", "0.5")
+        tap("Log recipe serving")
+        compose.waitUntil(10000) { model.day.value?.eaten?.kcal == 25.0 }
+        tab("Day")
+        waitFor("7-day meal streak")
+        waitFor("Daily steps")
+        tap("Protein")
+        waitFor("Test bowl · 2.5 g")
     }
     @Test fun personalPlan() {
         startDiary()

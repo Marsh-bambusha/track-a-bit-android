@@ -1,5 +1,20 @@
 # Verification log
 
+## 1.1.0
+
+### Added
+
+- Full-screen food search with a pinned input, a scrollable result list and combined catalog and Open Food Facts results.
+- Serving weight presets, selected-portion macros, reusable custom foods and ingredient-based recipes with fractional serving logging.
+- Tappable macro breakdowns, a seven-day meal streak above Edit goal and read-only Health Connect steps on Day.
+- Three bundled Indian food datasets: 128 [Katori recipe preparations](https://getkatori.com/data), 636 usable [Indian Packaged Foods records](https://data.mendeley.com/datasets/rhswn9z9xr/1), and 6,580 [PackSense India product records from Open Food Facts](https://huggingface.co/datasets/PackSense/packsense-india).
+
+### Changed
+
+- Room database version 3 adds a recipe table and preserves existing profiles and diary entries during upgrades.
+- Food search shows catalog matches first and adds online results after a pause. Barcode lookup stays separate.
+- The APK uses Android version code 2. In-app version displays as 1.1.0.
+
 ## 2026-12-15
 
 1. Empty checkout. Compared eight products before implementation. Android Studio was installed but the configured SDK was missing. Configured an Android 15 test device. Fixed a duplicated SDK path in the generated device config. The first assembleDebug passed.
@@ -23,3 +38,8 @@
 19. Standardized build instructions across operating systems and excluded workstation scripts, credentials, signing material, generated packages and diary exports from version control.
 20. Added optional read-only Health Connect active energy on Day, with a workout estimate fallback. The food budget stays unchanged. All 12 unit tests and 6 emulator tests passed. The synced reading was tested with a simulated provider. Live wearable data still needs verification.
 21. Published the signed Android APK on GitHub Releases as v1.0.0. The build used assembleRelease and the standard test task after Gradle reported that testReleaseUnitTest was unavailable. Twelve unit tests and release lint passed. Verified APK alignment, v2 and v3 signatures, Android 8.0 minimum, and the SHA-256 hash of an anonymous download. Added a direct download link and installation instructions.
+22. Added offline search for 128 Indian recipe preparations and 645 packaged-food records. Preserved Open Food Facts text search and barcode lookup. The debug build, 13 unit tests, 6 emulator tests and Android lint passed. Lint reported 0 errors and 21 warnings.
+23. Made Indian foods the default search with catalog suggestions as you type and optional online lookup scoped to products sold in India. Added the PackSense snapshot with 6,580 eligible product rows. Removed nine malformed rows from the earlier packaged-food table. The debug build, 14 unit tests, 6 emulator tests and lint passed. Lint reported no errors and 21 warnings. The public Maggi endpoint check returned 12 complete records.
+24. Moved food search into a full-screen window with a pinned field and scrollable combined results. Catalog matches appear before paced online requests. The first device run tried to scroll the fixed input; corrected the test to assert visibility and type directly. All 14 unit tests and 6 emulator tests passed. Debug build and lint passed.
+25. Added detailed portion previews, reusable custom food creation, persisted ingredient recipes, macro breakdowns, a seven-day meal strip and read-only Health Connect steps. Built and installed on the emulator without clearing the diary. The debug build, 16 unit tests, 7 Android tests and lint passed. Live step syncing still needs a device with Health Connect step records.
+26. The 1.1.0 release build and 16 unit tests passed from the public checkout. Verified version code 2, Android 8.0 minimum, alignment and the same signing certificate as v1.0.0.

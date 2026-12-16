@@ -16,8 +16,12 @@ import retrofit2.converter.gson.GsonConverterFactory
 @HiltAndroidApp class Tracker: Application()
 @Module @InstallIn(SingletonComponent::class)
 object Wiring {
+    @Provides @Singleton fun indianFoods(app: Application): IndianFoodCatalog =
+        IndianFoodCatalog.fromAssets(app.assets)
+
     @Provides @Singleton fun diary(app:Application):DiaryDao =
-        Room.databaseBuilder(app,DiaryDb::class.java,"diary.db").addMigrations(DiaryDb.planMigration).build().diary()
+        Room.databaseBuilder(app,DiaryDb::class.java,"diary.db")
+            .addMigrations(DiaryDb.planMigration, DiaryDb.recipeMigration).build().diary()
     @Provides @Singleton fun api():FoodApi {
         val client=OkHttpClient.Builder().addInterceptor {
             it.proceed(it.request().newBuilder().header("User-Agent","TrackABit/1.0 (Android dev.track)").build())

@@ -12,9 +12,10 @@ An offline-first Android app for tracking meals, daily calorie targets, hydratio
 
 ## Features
 
-- **Day (dashboard)** — See calories remaining, calories burned, macro progress, water intake and meal streaks.
+- **Day (dashboard)** — See calories remaining, calories burned, steps, tappable macro breakdowns, water intake and a seven-day meal streak.
 - **Goal planner** — Set a target weight and date, review an estimate or choose a personal limit for today or every day.
-- **Food diary** — Search products, scan a barcode, type its digits or create reusable foods. Camera provides a temporary meal photo for manual entry.
+- **Food diary** — Search Indian catalogs and Open Food Facts in one window, preview the macros for a weighed portion, and save custom foods for reuse. Scan or type a barcode, or use Camera as a reference for manual entry.
+- **Recipes** — Build recipes from individual ingredients, set batch servings and log the fraction you ate.
 - **Move** — Log workouts and steps, read or send selected data with Health Connect, and chart weigh-ins in the **Weight** tab.
 - **Extras** — Add a home-screen widget, enable weekly summaries or export diary entries to CSV.
 
@@ -36,11 +37,11 @@ The debug APK is generated in `app/build/outputs/apk/debug/`. Android tests requ
 
 ## Privacy and integrations
 
-The diary stays on the device. Product lookup sends the product name or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition.
+The diary stays on the device. Online product lookup sends the search text or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition.
 
-On Day, tap **Connect** beside calories burned to grant read-only access to active calories. On Move, **Connect health data** requires read and write access for steps, workouts and weight before enabling Health Connect actions.
+On Day, tap **Connect** beside calories burned to grant read-only access to active calories. **Connect steps** requests separate read-only access to steps. On Move, **Connect health data** requires read and write access for steps, workouts and weight before enabling Health Connect actions.
 
-- **Reads** — Day shows active calories burned for the selected date when a compatible fitness app has written that data to Health Connect. Day refreshes while visible and offers a manual sync. Without a reading it shows a workout estimate. The food allowance stays unchanged. On Move, **Read selected day** shows total steps, workout sessions and weight readings for the selected date.
+- **Reads** — Day shows active calories burned for the selected date when a compatible fitness app has written that data to Health Connect. Day refreshes while visible and offers a manual sync. Without a reading it shows a workout estimate. The food allowance stays unchanged. Day also shows the Health Connect step total for that date when access and records are available. On Move, **Read selected day** shows total steps, workout sessions and weight readings for the selected date.
 - **Writes** — On Move, tap **Send** on a selected diary entry to write a step count, workout session or weight reading to Health Connect.
 
 Other authorized apps may read submitted records.

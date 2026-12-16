@@ -14,7 +14,7 @@ class LaunchTest {
         if(androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("live")=="true") {
             val repo=dev.track.data.Repository(
                 dagger.hilt.android.EntryPointAccessors.fromApplication(compose.activity.application,Services::class.java).diary(),
-                Wiring.api())
+                Wiring.api(),Wiring.indianFoods(compose.activity.application))
             kotlinx.coroutines.runBlocking {
                 check(repo.search("oats").getOrThrow().isNotEmpty())
             }

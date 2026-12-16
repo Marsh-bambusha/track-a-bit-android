@@ -4,8 +4,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,6 +49,7 @@ private val ink=Color(0xff102c25)
     val label=when { p.customKcal!=null && (p.onlyDay==null || p.onlyDay==day.date.toEpochDay())->"Custom limit"
         p.deadline!=null && day.date.toEpochDay()>p.deadline -> "Maintain"
         p.adjustment<0 -> "Lose weight";p.adjustment>0 -> "Gain weight";else -> "Maintain" }
+    MealWeek(day)
     Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(ink,Color(0xff1b5142))),RoundedCornerShape(26.dp)).padding(17.dp),
         verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -72,18 +74,24 @@ private val ink=Color(0xff102c25)
         }
         BurnTracker(day)
     }
+    DaySteps(day)
+    var selectedMacro by remember { mutableStateOf<MacroKind?>(null) }
     Panel {
         Text("Macros",fontWeight=FontWeight.Bold,fontSize=17.sp)
-        Macro("Protein",day.eaten.protein,goal.protein,Color(0xff32bd90))
-        Macro("Carbs",day.eaten.carbs,goal.carbs,Color(0xffeea854))
-        Macro("Fat",day.eaten.fat,goal.fat,Color(0xff9b8af2))
+        Macro(MacroKind.PROTEIN,day.eaten.protein,goal.protein,Color(0xff32bd90)) { selectedMacro = MacroKind.PROTEIN }
+        Macro(MacroKind.CARBS,day.eaten.carbs,goal.carbs,Color(0xffeea854)) { selectedMacro = MacroKind.CARBS }
+        Macro(MacroKind.FAT,day.eaten.fat,goal.fat,Color(0xff9b8af2)) { selectedMacro = MacroKind.FAT }
     }
+    selectedMacro?.let { MacroDetails(day, goal, it) { selectedMacro = null } }
 }
-@Composable private fun Macro(name:String,value:Double,target:Double,color:Color) {
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-        Text(name,fontSize=14.sp)
-        Text("${value.pretty()} / ${target.pretty()} g",fontSize=13.sp)
+@Composable private fun Macro(kind:MacroKind,value:Double,target:Double,color:Color,onClick:()->Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+        .padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Text(kind.label,fontSize=14.sp)
+            Text("${value.pretty()} / ${target.pretty()} g  ›",fontSize=13.sp)
+        }
+        LinearProgressIndicator(progress={ (value/target).toFloat().coerceIn(0f,1f) },
+            modifier=Modifier.fillMaxWidth().height(6.dp),color=color,trackColor=color.copy(alpha=.18f))
     }
-    LinearProgressIndicator(progress={ (value/target).toFloat().coerceIn(0f,1f) },
-        modifier=Modifier.fillMaxWidth().height(6.dp),color=color,trackColor=color.copy(alpha=.18f))
 }

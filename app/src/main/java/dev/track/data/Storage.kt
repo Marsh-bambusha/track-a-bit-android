@@ -28,11 +28,23 @@ interface DiaryDao {
     @Query("SELECT * FROM Entry ORDER BY day DESC, id DESC") fun history():Flow<List<Entry>>
     @Insert suspend fun add(vararg rows:Entry)
     @Delete suspend fun remove(entry:Entry)
+    @Query("SELECT * FROM Recipe ORDER BY id DESC") fun recipes(): Flow<List<Recipe>>
+    @Insert suspend fun addRecipe(recipe: Recipe)
 }
-@Database(entities=[Profile::class, Entry::class],version=2,exportSchema=false)
+@Database(entities=[Profile::class, Entry::class, Recipe::class],version=3,exportSchema=false)
+@TypeConverters(RecipeConverters::class)
 abstract class DiaryDb: RoomDatabase() {
     abstract fun diary():DiaryDao
     companion object {
+        val recipeMigration = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS Recipe (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, " +
+                        "servings REAL NOT NULL, ingredients TEXT NOT NULL)",
+                )
+            }
+        }
         val planMigration=object:androidx.room.migration.Migration(1,2) {
             override fun migrate(db:androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE Profile ADD COLUMN changeKg REAL")
