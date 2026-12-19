@@ -19,12 +19,12 @@ import kotlin.math.*
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp),content=content)
     }
 }
-@Composable fun ProfileForm(p:Profile?,save:(Profile)->Unit) {
+@Composable fun ProfileForm(p:Profile?,save:(Profile)->Unit,initialTheme:ThemeMode) {
     val today=LocalDate.now()
     val now=today.toEpochDay()
     val context=LocalContext.current
     var imperial by rememberSaveable { mutableStateOf(p?.imperial?:false) }
-    var dark by rememberSaveable { mutableStateOf(p?.dark?:false) }
+    var theme by rememberSaveable(initialTheme) { mutableStateOf(initialTheme) }
     var sex by rememberSaveable { mutableIntStateOf(if(p?.male==true) 1 else 0) }
     val levels=listOf(1.2,1.375,1.55,1.725)
     var activity by rememberSaveable { mutableIntStateOf(levels.indexOf(p?.activity?:1.2)) }
@@ -133,12 +133,13 @@ import kotlin.math.*
     Panel {
         Title("Preferences")
         NumberBox("Daily water (ml)",water){water=it}
-        Choices(listOf("Light theme","Dark theme"),if(dark)1 else 0){dark=it==1}
+        Choices(listOf("Light theme","Dark theme","System default"),theme.ordinal){theme=ThemeMode.entries[it]}
     }
     Button({
-        save(Profile(years,stature,mass,sex==1,levels[activity],delta,water.toInt(),imperial,dark,
+        save(Profile(years,stature,mass,sex==1,levels[activity],delta,water.toInt(),imperial,theme==ThemeMode.DARK,
+            followSystem=theme==ThemeMode.SYSTEM,
             changeKg=change.takeIf{goal!=1},startDay=start.takeIf{goal!=1},deadline=end.takeIf{goal!=1},
-            customKcal=manual.takeIf{own},onlyDay=now.takeIf{own && once}))
+            customKcal=manual.takeIf{own},onlyDay=now.takeIf{own && once},weeklySummary=p?.weeklySummary))
     },modifier=Modifier.fillMaxWidth().height(52.dp),enabled=valid) { Text("Save profile") }
 }
 

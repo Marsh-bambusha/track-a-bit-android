@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.0 — 2026-12-19
+
+### Added
+
+- Save a JSON backup from Profile and restore it on another phone. Backups include goals, settings, diary entries, custom foods and recipes.
+- Choose Light, Dark or System default on Welcome and change it later in Profile.
+- Start offline with Skip or import a backup before setup. Google sign-in and Drive backups are pending setup. Use local files for now.
+
+### Changed
+
+- Welcome actions are stacked vertically. Existing users still open directly to Day.
+- Restore checks the file version and asks before replacing your diary. If a database write fails, the previous diary stays intact.
+- Backups preserve the weekly reminder preference. Android notification permission stays specific to each device.
+
 ## 1.2.0 — 2026-12-19
 
 ### Added

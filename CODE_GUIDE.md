@@ -30,7 +30,7 @@ All production Kotlin paths below start at `app/src/main/java/dev/track/`. Each 
 Uses DiaryModel.kt, Logging.kt, Storage.kt and Energy.kt. Android opens it through AndroidManifest.xml. Logging.kt reuses its controls. DeviceTest.kt renders Diary directly.
 
 - **MainActivity.onCreate** receives saved Android state. It installs Compose, obtains the Hilt ViewModel and observes Day while visible. It waits for the first value.
-- **Diary** takes Day and DiaryModel. It chooses the theme and renders onboarding or five tabs. Previous and Next change the date. Tapping the date selects today. It also displays temporary save messages.
+- **Diary** takes Day, DiaryModel and an optional BackupModel. It chooses the theme and shows first-run choices, onboarding or five tabs. Previous and Next change the date. Tapping the date selects today. It also displays temporary save messages.
 - **field** takes a label and initial text. It draws a text box and returns editable state limited to 100 characters. **Choices** takes options, index and callback. It draws a row that wraps on narrow screens and sends the tapped index back.
 - **Title** draws heading text. **pretty** turns a Double into text with at most one decimal. It leaves the stored number alone.
 - **ProfileForm** takes an optional Profile and save callback. It lives in Plan.kt and edits form fields and converts units. It accepts ages 18–100, heights 100–250 cm, weights 30–400 kg and water goals 1–10,000 ml. It previews the estimate and only submits supported values.
@@ -48,7 +48,7 @@ Uses MainActivity.kt controls, DiaryModel.kt, Energy.kt, Storage.kt and Vico. Ca
 
 Uses Repository.kt, Storage.kt and Energy.kt. Used by MainActivity.kt, Logging.kt and both test files.
 
-- **Day** takes a nullable profile, all rows and one date. It returns filtered rows, nutrients eaten, water and remaining kcal. A missing profile means onboarding. **Results** carries product rows and a message.
+- **Day** takes a nullable profile, all rows and one date. It returns filtered rows, nutrients eaten, water and remaining kcal. A missing profile means the user is choosing a login option or completing onboarding. **Results** carries product rows and a message.
 - **DiaryModel** takes a Repository. Its **day** StateFlow starts at null. While observed it combines profile, history and date. It stops collecting five seconds after the last observer leaves.
 - **select** sets a date in memory. **search** takes text, cancels an older job, then publishes loading, matches, empty or error through searchState.
 - **save**, **add** and **remove** take a profile, entry with optional custom flag, or entry respectively. They return Unit. **write** runs the supplied operation and emits feedback. Cancellation propagates so closing a screen does not look like a failed save.
@@ -71,7 +71,7 @@ Uses Room, Flow and Energy.kt. Used by Tracker.kt, Repository.kt, DiaryModel.kt,
 - **Entry** holds day, kind, name, amount, nutrients, meal, energy and ID. Amount means g for Food or Recipe, ml for Water, minutes for Workout and kg for Weight and a count for Steps. Embedded nutrients become columns in the same row.
 - **DiaryDao.profile** and **history** take no arguments. They return streams of the optional profile and all entries ordered by date then ID, newest first.
 - **save** inserts or updates a Profile. **add** inserts one or more entries. **remove** deletes by entry ID. These suspend functions return Unit and change the database.
-- **DiaryDb.diary** returns a DAO for schema version 2. Room generates the database and DAO implementations.
+- **DiaryDb.diary** returns a DAO for schema version 6. Room generates the database and DAO implementations.
 
 ### data/Repository.kt · Data · Coordinate storage and product lookup
 
@@ -98,7 +98,7 @@ Uses Storage.kt and Repository.kt. AndroidManifest.xml names Tracker. Hilt suppl
 | `gradlew`, `gradlew.bat`, `gradle/wrapper/gradle-wrapper.jar`, `gradle/wrapper/gradle-wrapper.properties` | Utility · run a fixed Gradle version | Scripts pass tasks to the JAR. It reads the distribution URL, caches Gradle and runs the build |
 | `app/build.gradle` | Utility · build the APK and tests | Reads plugin versions, SDK levels and dependencies. KSP generates Room and Hilt code. coverage reads debug test execution data and compiled classes to write HTML and XML |
 | `app/src/main/AndroidManifest.xml` | Utility · register Android components | Android reads internet, notification and Health Connect permissions, Tracker, MainActivity, icon and backup rules |
-| `app/src/main/res/xml/backup.xml` | Utility · exclude database transfers | Android reads these exclusions through the manifest on Android 12+ |
+| `app/src/main/res/xml/backup.xml` | Utility · exclude database and private preference transfers | Android reads these exclusions through the manifest on Android 12+ |
 | `app/src/main/res/drawable/diary.xml` | UI · launcher artwork | Android renders vector paths from the manifest icon |
 | `app/src/test/java/dev/track/DiaryTest.kt` | Utility · unit tests | JUnit 5 runs estimates, search, saves and dashboard. repository builds a mock DAO and API. Tests call Energy, Repository and DiaryModel and check results, writes and state changes |
 | `app/src/androidTest/java/dev/track/DeviceTest.kt` | Utility · Android tests | ComposeTestRule drives Diary with a real model and temporary Room database. input, tap, tab and waitFor operate controls. startDiary seeds a profile. close cancels work and closes Room. Tests return Unit or fail an assertion |
@@ -206,7 +206,7 @@ Uses DiaryModel.kt, Storage.kt, MainActivity.kt and Tracker.kt. MainActivity and
 - **Services.diary** exposes the shared DAO through Hilt. The **dao** helper takes Android Context and retrieves it. **openDiary** builds a PendingIntent, an action Android can launch later.
 - **TodayWidget.onUpdate** receives widget IDs and reads Room in the background. **render** takes Context and today's Day and updates installed widgets. **todayText** returns calories eaten and left. MainActivity refreshes it when state changes. Adding a widget makes these figures visible on the home screen.
 - **weekly** takes history and today's date. It counts distinct meal dates and sums food calories for the previous seven full days. **SummaryWorker.doWork** reads Room, checks permission and posts a private notification. It returns a WorkManager result.
-- **WeeklyOptions** displays the schedule status. A tap requests notification permission where needed, creates one recurring job or cancels it. WorkManager is Android's scheduler for persistent background tasks. Delivery time depends on the OS.
+- **WeeklyOptions** takes the profile and a save callback. It asks for notification permission when needed and saves the preference. MainActivity observes the committed value. **scheduleWeekly** asks WorkManager to keep one recurring summary job or cancel it. WorkManager is Android's scheduler for persistent background tasks. Delivery time depends on the OS.
 - `app/src/main/res/xml/widget.xml` is UI configuration referenced by the manifest. It asks Android for updates every 30 minutes. `app/src/main/res/layout/today.xml` is the UI template. The widget fills its text and tap action.
 
 ### Health.kt · UI and data · Exchange records with Health Connect
@@ -261,7 +261,7 @@ Logging.kt renders **FoodActions** above the meal choices. It receives the selec
 
 ### BurnTracker.kt · UI and data · Read active calories
 
-Overview.kt calls **BurnTracker** with the selected Day. It shows calories burned under calories left. Connect asks Android for read access to active calories alone. Move's six permissions stay separate. Health.kt explains the extra read in PrivacyActivity. AndroidManifest.xml declares READ_ACTIVE_CALORIES_BURNED.
+Overview.kt calls **HealthConnectSummary** with the selected Day. It shows steps and calories burned side by side. Connect asks Android for the missing read permissions for both metrics. Move's six permissions stay separate. Health.kt explains the extra read in PrivacyActivity. AndroidManifest.xml declares READ_ACTIVE_CALORIES_BURNED.
 
 **readBurned** takes a Health Connect client and date. It checks permission, then requests the active energy total from midnight to the next midnight in the device time zone. It converts the result to kcal. **BurnStatus** distinguishes access, empty results, successful reads, errors, startup and unavailable devices. **BurnReading.displayed** returns the rounded reading or Day.workoutKcal from DiaryModel.kt. A real zero stays zero. Missing data uses the sum of recorded workouts for that day only.
 
@@ -306,12 +306,12 @@ The combined search window passed 14 unit tests and 6 Android 15 emulator tests.
 
 - **mealWeek** and **MealWeek** in DayDetails.kt check seven dates ending on the selected day and draw the matching meal-history strip above Edit goal. A date counts if it has a Food entry. Saved definitions and unlogged recipes do not count.
 - **Macro** in Overview.kt opens the shared **NutrientSummary** window for any macro.
-- **HealthConnectSummary** requests missing read permissions for steps and calories from one control. **readDailySteps** returns a **StepReading** with the Health Connect aggregate for the selected calendar day or a status. Day checks while visible and offers **Sync steps**. A synced count takes precedence over the manually logged total. Step writes remain available through the explicit Send action on Move.
+- **HealthConnectSummary** requests missing read permissions for steps and calories from one control. **readDailySteps** returns a **StepReading** with the Health Connect aggregate for the selected calendar day or a status. Day checks while visible and offers **Sync**. A synced count takes precedence over the manually logged total. Step writes remain available through the explicit Send action on Move.
 - **DiaryTest.recipePortionAndMealWeek** tests recipe math, ingredient serialization and the week window. **DiaryTest.dailyStepsReadsOnlyAfterPermission** checks permission denial, a synced count and empty data. **DeviceTest.mealDetailsAndRecipe** creates a recipe, logs a fractional serving and opens its macro breakdown.
 
 The portion and Day update passed 16 unit tests and 7 Android emulator tests. A version 2 emulator install opened with the version 3 database. Step permission, synced totals and empty data were tested with a simulated Health Connect client. A physical step source was not part of this run.
 
-The 1.2.0 release uses Android version code 3, up from 2 in 1.1.0. The build configuration stores both values in app/build.gradle. Version code is the number Android compares when installing an update. The release APK uses the same signing certificate as v1.1.0.
+The 1.3.0 release uses Android version code 4, up from 3 in 1.2.0. The build configuration stores both values in app/build.gradle. Version code is the number Android compares when installing an update. The release APK uses the same signing certificate as v1.2.0.
 
 ## Food search, barcode editing and nutrients
 
@@ -325,3 +325,34 @@ The 1.2.0 release uses Android version code 3, up from 2 in 1.1.0. The build con
 - **parseRecipeDraft** in data/RecipeImport.kt extracts a recipe title when present, recognizable servings and ingredient lines. It interprets grams and kilograms and preserves uncertain quantities for review. **RecipeEditor** carries the draft into the existing recipe workflow. Each unresolved line needs a matched food or manual nutrition and a confirmed weight. The user can explicitly discard lines or edit the extracted text before saving. OCR quality and device speech support vary.
 
 For v1.2.0, run `./gradlew assembleRelease testDebugUnitTest connectedDebugAndroidTest lintDebug` with an emulator or test phone connected. The release build produces an unsigned APK for signing outside the repository. This update passed 19 unit tests and 8 Android emulator tests. The device suite exercised the unified picker, parsed and reviewed a pasted recipe, read a text file, recognized a generated PDF on-device and opened the nutrient summary. The existing emulator opened with the version 4 schema. Physical barcode scanning, speech input and live Health Connect readings were not part of this run.
+
+## Manual backup and first launch
+
+**v1.3.0 availability** — Google Cloud configuration is pending. Choose **Skip** and use **Profile → Back up to a file**. Keep the JSON private. Google sign-in and Drive transfers have not been verified.
+
+A new installation offers Light, Dark and System default above the welcome actions. System default follows Android and is selected initially. The screen shows **Create account**, **Import a backup file** and **Skip** in a vertical list. Skip opens offline profile setup. Back returns to Welcome before saving. Once saved, the diary opens without Google. Once Google Cloud is configured, you can connect later in Profile. An existing profile opens Day, even after sign-out. An empty profile means onboarding has no saved row yet. Plan.kt only saves a Profile after the user supplies valid measurements. A returning Drive user can restore before filling in that form.
+
+All Kotlin paths below are relative to `app/src/main/java/dev/track/`.
+
+- `MainActivity.kt` (UI) obtains BackupModel from Hilt. **Diary** shows BackupScreen at first launch and in Profile. A successful restore refreshes the forms, clears old search results and returns to today.
+- `BackupScreen.kt` (UI) receives BackupModel and flags for welcome and onboarding. The themePicker slot displays the theme choices from Diary. **WelcomeChoice** draws one full-width card. Skip calls **onSkip** in Diary, which remembers the choice across rotation. **OpenLocalBackup** and **SaveLocalBackup** use Android's Storage Access Framework. This system picker grants access to one document. It requests local files only. The UI passes the selected document address to BackupModel. It also handles the account chooser, consent result and confirmation dialogs.
+- `BackupModel.kt` (ViewModel) takes Application and DiaryDao. **export** writes a snapshot to the chosen file. **importFile** reads and validates a draft. **discard** forgets it. **restore** replaces Room data only after confirmation. **runAction** manages progress and safe messages. **authorize**, **consentResult** and **finishAuthorization** handle the three DriveAction values. Connect remembers the chosen Google account name in private preferences. Upload and download use a temporary access token. **signOut** cancels active Drive work, drops the account selection and leaves the diary in place. Sign-out does not revoke the Google grant.
+- `data/DiaryBackup.kt` (data) describes JSON format 1. **DiaryBackup** contains schemaVersion, exportedAt in UTC, Profile, Entry rows and Recipe rows. **BackupJson.encode** returns UTF-8 bytes. **decode** reads a stream and returns a validated draft or throws BackupProblem. **validate** checks dates, identifiers, profile ranges, nutrients and ingredient amounts. Backup version and database version are independent.
+- `data/Storage.kt` (data) provides **DiaryDao.snapshot** to BackupModel. It reads currentProfile, allEntries and allRecipes in one transaction. The profile carries goals and settings. Entries include meals, reusable foods, weight, exercise, water and steps. **replaceDiary** clears all three tables, saves the profile and inserts entries and recipes with their original IDs. Room rolls back every write if one insert fails.
+- `Tracker.kt` (DI) registers **weeklyMigration** from Storage.kt. Room 4 to 5 adds the optional weeklySummary setting. A null value preserves the existing WorkManager schedule. The snapshot uses that schedule for older profiles. `Plan.kt` (UI) retains the value on profile edits. `Updates.kt` (utility and UI) applies the saved setting after commit. Device permissions do not transfer.
+- `data/DriveBackup.kt` (data) uses OkHttp, the existing HTTP client. **find** looks in appDataFolder for track-a-bit.json. **upload** creates that file or replaces its contents by ID. **download** returns a validated draft. **request** sends the token only to Google over HTTPS and cancels the network call when its coroutine stops. There is no scheduled backup.
+- `app/build.gradle` adds Google Play services Auth 22.0.0. OAuth is Google's consent process. A scope limits what an app may access. The only requested scope is `https://www.googleapis.com/auth/drive.appdata`. The app data folder is hidden from normal Drive browsing. Configure the Google Drive API, consent audience and an Android OAuth client for dev.track and each signing certificate's SHA-1 fingerprint. No server or client secret is needed.
+
+### Restore walkthrough and tests
+
+Choose a file or restore from Drive. The model checks the format before showing the replacement dialog. Cancel leaves everything untouched. Confirm runs one Room transaction. The database streams then refresh Day. CSV export stays separate and cannot restore the diary.
+
+- `app/src/test/java/dev/track/BackupTest.kt` (test utility) round-trips synthetic entities and rejects unsupported versions and corrupt documents. Run `./gradlew testDebugUnitTest --tests dev.track.BackupTest`.
+- `app/src/androidTest/java/dev/track/DeviceTest.kt` (test utility) uses a temporary file and in-memory Room database. **welcomeAndFileConfirmation** checks the three choices, cancellation and replacement. **skipOpensOfflineSetup** selects each theme and checks that Skip opens the profile form with System default selected without writing a profile or asking for Google access. **restoreIsAtomic** forces a duplicate recipe ID after earlier writes and checks rollback. Run `./gradlew connectedDebugAndroidTest` on a test device. Use `gradlew.bat` on Windows.
+- Local JSON is unencrypted. Files are limited to 8 MiB. Drive holds one copy per account. An upload already accepted by Google may finish even if the phone signs out. Test real account selection, offline errors, missing backups and a second-device restore with synthetic data after Google Cloud setup.
+
+### Theme selection
+
+- `MainActivity.kt` (UI) defines ThemeMode. Diary previews the chosen colors and remembers the welcome choice in private preferences. System default reads Android's current dark mode. A saved or restored profile takes precedence.
+- `Plan.kt` (UI) passes the selected mode from ProfileForm into Profile on save. In `data/Storage.kt` (data), followSystem selects Android's palette preference and dark records an explicit dark choice. Tracker.kt registers themeMigration from Room 5 to 6. Existing profiles keep their explicit choice.
+- `data/DiaryBackup.kt` (data) treats a missing followSystem flag in older backups as false. BackupTest.roundTrip checks both formats.

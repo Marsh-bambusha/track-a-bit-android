@@ -2,11 +2,13 @@
 
 > Energy estimates are approximate and are not medical advice.
 
-**[Download Track-a-Bit.apk v1.2.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.2.0/Track-a-Bit.apk)** · Latest release
+**[Download Track-a-Bit.apk v1.3.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.3.0/Track-a-Bit.apk)** · Latest release
 
 On Android 8.0 or newer, open this page on your phone, tap the download link, open **Track-a-Bit.apk** and choose **Install**. No GitHub account or development tools are required.
 
-If you previously installed a debug build, read the release notes before uninstalling it. Removing the app erases its diary.
+Install over the previous GitHub release to keep your diary. If you use a debug build, save a JSON backup before uninstalling. Removing the app erases its diary.
+
+**First launch** — Choose **Skip** to start offline or **Import a backup file** to restore a diary. Google sign-in and Drive backups are pending setup in v1.3.0. Use local files for now.
 
 An offline-first Android app for tracking meals, daily calorie targets, hydration, workouts and weight trends. Built with Kotlin, Jetpack Compose, Material 3 and Room.
 
@@ -19,6 +21,8 @@ An offline-first Android app for tracking meals, daily calorie targets, hydratio
 - **Food diary** — Search Indian catalogs and Open Food Facts in one window, preview the macros for a weighed portion, and save custom foods for reuse. Use voice search where available, select multiple foods or repeat a recent meal. Scan or type a barcode to edit a match or create a missing product. Camera remains available for manual entry.
 - **Recipes** — Start from scratch, paste a recipe or import a photo, PDF or text file. Review ingredient matches and amounts, set batch servings and log the fraction you ate.
 - **Move** — Log workouts and steps, read or send selected data with Health Connect, and chart weigh-ins in the **Weight** tab.
+- **Backup and restore** — In Profile, choose **Back up to a file** to save your profile, goals, settings, diary, saved foods and recipes. Review the confirmation before replacing your current data.
+- **Appearance** — Preview Light, Dark or System default on Welcome. Change your choice later in Profile.
 - **Extras** — Add a home-screen widget, enable weekly summaries or export diary entries to CSV.
 
 ## Build from source
@@ -39,7 +43,7 @@ The debug APK is generated in `app/build/outputs/apk/debug/`. Android tests requ
 
 ## Privacy and integrations
 
-The diary stays on the device. Online product lookup sends the search text or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition. Recipe text recognition runs on the device. Voice search uses your Android speech provider.
+The diary is stored on your phone. JSON backups are unencrypted and limited to 8 MiB. Keep them private. CSV exports cannot restore a diary. The optional Drive integration requests access only to the app data folder and has no automatic sync. Online product lookup sends the search text or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition. Recipe text recognition runs on the device. Voice search uses your Android speech provider.
 
 On Day, tap **Connect** in Health Connect to request read-only access to steps and active calories. On Move, **Connect health data** requires read and write access for steps, workouts and weight before enabling Health Connect actions.
 

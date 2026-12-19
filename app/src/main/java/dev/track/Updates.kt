@@ -73,19 +73,25 @@ class SummaryWorker(context:Context,params:WorkerParameters):CoroutineWorker(con
         return Result.success()
     }
 }
-@Composable fun WeeklyOptions() {
+internal const val WEEKLY_KEY = "weekly-diary"
+
+internal fun scheduleWeekly(work: WorkManager, enabled: Boolean): Operation {
+    if (!enabled) return work.cancelUniqueWork(WEEKLY_KEY)
+    val task = PeriodicWorkRequestBuilder<SummaryWorker>(7, TimeUnit.DAYS).setInitialDelay(7, TimeUnit.DAYS).build()
+    return work.enqueueUniquePeriodicWork(WEEKLY_KEY, ExistingPeriodicWorkPolicy.KEEP, task)
+}
+
+@Composable fun WeeklyOptions(profile: Profile, save: (Profile) -> Unit) {
     val context=LocalContext.current
     val work=remember { WorkManager.getInstance(context) }
-    val key="weekly-diary"
-    val jobs by work.getWorkInfosForUniqueWorkFlow(key).collectAsState(initial=emptyList())
-    val active=jobs.any { !it.state.isFinished }
+    val jobs by work.getWorkInfosForUniqueWorkFlow(WEEKLY_KEY).collectAsState(initial=emptyList())
+    val active=profile.weeklySummary ?: jobs.any { !it.state.isFinished }
     fun enable() {
-        val task=PeriodicWorkRequestBuilder<SummaryWorker>(7,TimeUnit.DAYS).setInitialDelay(7,TimeUnit.DAYS).build()
-        work.enqueueUniquePeriodicWork(key,ExistingPeriodicWorkPolicy.KEEP,task)
+        save(profile.copy(weeklySummary = true))
     }
     val request=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if(it) enable() }
     OutlinedButton({
-        if(active) work.cancelUniqueWork(key)
+        if(active) save(profile.copy(weeklySummary = false))
         else if(Build.VERSION.SDK_INT>=33) request.launch(Manifest.permission.POST_NOTIFICATIONS)
         else enable()
     }) { Text(if(active)"Stop weekly summary" else "Enable weekly summary") }

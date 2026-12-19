@@ -22,6 +22,75 @@ class DeviceTest {
         override suspend fun search(query:String)=Response(listOf(Product("Oats",Facts(350.0,12.0,60.0,6.0))))
     },IndianFoodCatalog.fromAssets(ApplicationProvider.getApplicationContext<android.app.Application>().assets)))
     @After fun close() { model.viewModelScope.cancel(); db.close() }
+    @Test fun welcomeAndFileConfirmation() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val backup = BackupModel(app, dao)
+        val file = java.io.File.createTempFile("test-diary", ".json", app.cacheDir)
+        try {
+            compose.setContent { androidx.compose.material3.MaterialTheme {
+                androidx.compose.foundation.layout.Column { BackupScreen(backup, welcome = true) }
+            } }
+            compose.onAllNodes(hasClickAction()).assertCountEquals(3)
+            compose.onNodeWithText("Skip").assertIsDisplayed()
+            compose.onNodeWithText("Create account").assertIsDisplayed()
+            compose.onNodeWithText("Import a backup file").assertIsDisplayed()
+            runBlocking { dao.save(Profile(30, 170.0, 68.0, true, 1.2, 0, 2000, false, false)) }
+            val uri = android.net.Uri.fromFile(file)
+            compose.runOnIdle { backup.export(uri) }
+            compose.waitUntil(10000) { !backup.busy }
+            assertTrue(file.length() > 0)
+            runBlocking { dao.add(Entry("2026-01-01", "Water", "Test", 100.0)) }
+            compose.runOnIdle { backup.importFile(uri) }
+            waitFor("Replace and restore")
+            compose.onNodeWithText("Cancel").performClick()
+            assertEquals(1, runBlocking { dao.allEntries().size })
+            compose.runOnIdle { backup.importFile(uri) }
+            waitFor("Replace and restore")
+            compose.onNodeWithText("Replace and restore").performClick()
+            compose.waitUntil(10000) { backup.revision == 1 }
+            assertTrue(runBlocking { dao.allEntries().isEmpty() })
+        } finally {
+            backup.viewModelScope.cancel()
+            file.delete()
+        }
+    }
+    @Test fun skipOpensOfflineSetup() {
+        val app = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val backup = BackupModel(app, dao)
+        val prefs = app.getSharedPreferences("appearance", 0)
+        val original = prefs.getString("theme", null)
+        try {
+            compose.setContent { Diary(Day(null, emptyList(), java.time.LocalDate.now()), model, backup) }
+            for (label in listOf("Light", "Dark", "System default")) {
+                tap(label)
+                compose.onNodeWithText(label).assertIsSelected()
+            }
+            tap("Skip")
+            waitFor("Save profile")
+            compose.onNodeWithText("System default").assertIsSelected()
+            compose.onNodeWithText("Create account").assertDoesNotExist()
+            compose.onNodeWithText("Restore from Google Drive").assertDoesNotExist()
+            assertTrue(runBlocking { dao.currentProfile() == null })
+        } finally {
+            prefs.edit().putString("theme", original).apply()
+            backup.viewModelScope.cancel()
+        }
+    }
+    @Test fun restoreIsAtomic() = runBlocking {
+        dao.save(Profile(30, 170.0, 68.0, true, 1.2, 0, 2000, false, false))
+        dao.add(Entry("2026-01-01", "Water", "Water", 100.0))
+        dao.addRecipe(Recipe("Original", 2.0, listOf(Ingredient("Test", 50.0, dev.track.domain.Nutrition()))))
+        val original = dao.snapshot(false)
+        val replacement = original.copy(profile = original.profile.copy(dark = true, weeklySummary = true),
+            entries = listOf(original.entries.single().copy(amount = 500.0)),
+            recipes = listOf(original.recipes.single().copy(name = "Replacement")))
+        // Force a primary-key conflict in the final insert after replacing the other tables.
+        val failure = runCatching { dao.replaceDiary(replacement.copy(recipes = replacement.recipes + replacement.recipes)) }
+        assertTrue(failure.isFailure)
+        assertEquals(original, dao.snapshot(false).copy(exportedAt = original.exportedAt))
+        dao.replaceDiary(BackupJson.decode(BackupJson.encode(replacement).inputStream()))
+        assertEquals(replacement, dao.snapshot(false).copy(exportedAt = replacement.exportedAt))
+    }
     @Test fun history()=runBlocking {
         val date="2026-12-01"
         dao.add(Entry(date,"Food","Apple",70.0),Entry(date,"Workout","Run",30.0),Entry(date,"Weight","Weight",65.0))

@@ -23,15 +23,21 @@ import kotlin.math.roundToInt
 @AndroidEntryPoint
 class MainActivity:ComponentActivity() {
     private val model by viewModels<DiaryModel>()
+    private val backup by viewModels<BackupModel>()
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val day by model.day.collectAsStateWithLifecycle()
             day?.let { current ->
+                LaunchedEffect(current.profile?.weeklySummary) {
+                    current.profile?.weeklySummary?.let { enabled ->
+                        scheduleWeekly(androidx.work.WorkManager.getInstance(applicationContext), enabled)
+                    }
+                }
                 LaunchedEffect(current) {
                     TodayWidget.render(this@MainActivity,current.copy(date=LocalDate.now()))
                 }
-                Diary(current,model)
+                Diary(current,model,backup)
             }
         }
     }
@@ -49,30 +55,65 @@ class MainActivity:ComponentActivity() {
 }
 fun Double.pretty()=String.format(Locale.US,"%.1f",this).removeSuffix(".0")
 @Composable fun Title(text:String)=Text(text,style=MaterialTheme.typography.titleLarge,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-@Composable fun Diary(day:Day,model:DiaryModel) {
+enum class ThemeMode { LIGHT, DARK, SYSTEM }
+
+@Composable fun Diary(day:Day,model:DiaryModel,backup:BackupModel?=null) {
     val p=day.profile
-    val palette=if(p?.dark==true) darkColorScheme(primary=Color(0xffb6ed73),background=Color(0xff101715),surface=Color(0xff1b2622),
+    val context=androidx.compose.ui.platform.LocalContext.current
+    val prefs=remember { context.getSharedPreferences("appearance", 0) }
+    var welcomeTheme by rememberSaveable {
+        mutableStateOf(ThemeMode.entries.find { it.name == prefs.getString("theme", null) } ?: ThemeMode.SYSTEM)
+    }
+    val theme = when {
+        p == null -> welcomeTheme
+        p.followSystem -> ThemeMode.SYSTEM
+        p.dark -> ThemeMode.DARK
+        else -> ThemeMode.LIGHT
+    }
+    val dark = if (theme == ThemeMode.SYSTEM) isSystemInDarkTheme() else theme == ThemeMode.DARK
+    val palette=if(dark) darkColorScheme(primary=Color(0xffb6ed73),background=Color(0xff101715),surface=Color(0xff1b2622),
             onPrimary=Color(0xff13270c),secondaryContainer=Color(0xff344b36),onSecondaryContainer=Color(0xffddf6ca))
         else lightColorScheme(primary=Color(0xff156045),background=Color(0xfff0f4ef),surface=Color.White,
             secondaryContainer=Color(0xffd9f2cd),onSecondaryContainer=Color(0xff183723))
     var page by rememberSaveable { mutableIntStateOf(0) }
-    val context=androidx.compose.ui.platform.LocalContext.current
+    var skipped by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = skipped && p == null) { skipped = false }
+    var seenRevision by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(backup?.revision) {
+        if (backup != null && backup.revision > seenRevision) {
+            seenRevision = backup.revision
+            android.widget.Toast.makeText(context, "Diary restored.", android.widget.Toast.LENGTH_SHORT).show()
+            page = 0
+            model.select(LocalDate.now())
+            model.clearResults()
+        }
+    }
     LaunchedEffect(model) { model.messages.collect { android.widget.Toast.makeText(context,it,android.widget.Toast.LENGTH_SHORT).show() } }
     MaterialTheme(colorScheme=palette) {
         Scaffold(bottomBar={
             if(p!=null) NavigationBar(containerColor=palette.surface) {
                 listOf("Day","Food","Move","Weight","Profile").forEachIndexed { i,label ->
-                    NavigationBarItem(page==i,{page=i},icon={NavGlyph(i)},label={Text(label)})
+                    NavigationBarItem(page==i,{page=i},enabled=backup?.busy!=true,icon={NavGlyph(i)},label={Text(label)})
                 }
             }
         }) { padding ->
-            key(page,p==null,day.date) {
+            key(page,p==null,day.date,backup?.revision,skipped) {
                 Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp),
                     verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Brand()
-                    if(p==null || page==4) {
-                        ProfileForm(p,model::save)
-                        if(p!=null) { ExportButton(day.history); WeeklyOptions() }
+                    if(p==null && backup!=null && !backup.signedIn && !skipped) {
+                        BackupScreen(backup, welcome = true, onSkip = { skipped = true }) {
+                            Text("Theme", style = MaterialTheme.typography.labelLarge)
+                            Choices(listOf("Light", "Dark", "System default"), theme.ordinal) {
+                                welcomeTheme = ThemeMode.entries[it]
+                                prefs.edit().putString("theme", welcomeTheme.name).apply()
+                            }
+                        }
+                    } else if(p==null || page==4) {
+                        if(backup!=null && p==null && backup.signedIn) BackupScreen(backup, welcome = false, onboarding = true)
+                        ProfileForm(p,model::save,theme)
+                        if(backup!=null && p!=null) BackupScreen(backup, welcome = false)
+                        if(p!=null) { ExportButton(day.history); WeeklyOptions(p,model::save) }
                     }
                     else {
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
