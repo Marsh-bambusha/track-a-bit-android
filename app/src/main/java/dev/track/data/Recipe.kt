@@ -19,7 +19,7 @@ data class Recipe(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
 ) {
     val totalGrams get() = ingredients.sumOf { it.grams }
-    val total get() = ingredients.fold(Nutrition()) { sum, part -> sum + part.nutrition }
+    val total get() = ingredients.map(Ingredient::nutrition).reduceOrNull(Nutrition::plus) ?: Nutrition()
     fun valid() = name.isNotBlank() && servings in 0.1..500.0 &&
         ingredients.isNotEmpty() && ingredients.all(Ingredient::valid)
 

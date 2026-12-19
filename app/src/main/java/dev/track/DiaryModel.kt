@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.*
 
 data class Day(val profile:Profile?, val history:List<Entry>, val date:LocalDate) {
     val rows=history.filter { it.day==date.toString() && it.kind!="Recipe" }
-    val eaten=rows.filter { it.kind=="Food" }.fold(Nutrition()){ total,e -> total+e.nutrients }
+    val eaten=rows.filter { it.kind=="Food" }.map(Entry::nutrients).reduceOrNull(Nutrition::plus) ?: Nutrition()
     val water=rows.filter { it.kind=="Water" }.sumOf { it.amount }
     val workoutKcal=rows.filter { it.kind=="Workout" }.sumOf { it.energy }
     val remaining=(profile?.goal(date)?.kcal?:0.0)-eaten.kcal
@@ -75,6 +75,9 @@ class DiaryModel @Inject constructor(private val repo:Repository):ViewModel() {
     fun save(profile:Profile)=write { repo.save(profile) }
     fun add(row:Entry,custom:Boolean=false)=write { repo.record(row,custom) }
     val recipes by lazy { repo.recipes() }
+    suspend fun lookupBarcode(code: String) = repo.lookupBarcode(code)
+    suspend fun saveBarcodeFood(food: Entry) = repo.saveBarcodeFood(food)
+    fun logFoods(entries: List<Entry>) = write { repo.recordFoods(entries) }
     fun saveRecipe(recipe: Recipe) = write { repo.saveRecipe(recipe) }
     fun logRecipe(recipe: Recipe, date: LocalDate, meal: String, servings: Double) =
         write { repo.logRecipe(recipe, date.toString(), meal, servings) }

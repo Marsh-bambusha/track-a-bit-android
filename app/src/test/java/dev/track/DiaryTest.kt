@@ -15,6 +15,36 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryTest {
+    @Test fun recipeImportPreservesUncertainMeasures() {
+        val draft = parseRecipeDraft("Rice bowl\nServes 4\nIngredients:\n200 g rice\n1 cup peas\n0.5 kg carrots\nMethod:\nCook until tender.")
+        assertEquals("Rice bowl", draft.name)
+        assertEquals(4.0, draft.servings)
+        assertEquals(listOf(200.0, null, 500.0), draft.ingredients.map { it.grams })
+        assertEquals("rice", draft.ingredients.first().name)
+        assertNull(parseRecipeDraft("Two eggs").servings)
+    }
+
+    @Test fun nutrientTotalsPreserveUnknownValues() {
+        val known = Nutrition(150.0, 10.0, 5.0, 1.0, sodiumMg = 600.0)
+        assertEquals(150.0, (known * 0.25).sodiumMg)
+        assertEquals(1200.0, (known + known).sodiumMg)
+        assertNull((known + Nutrition(10.0)).sodiumMg)
+    }
+
+    @Test fun barcodePrefersSavedEditAndDistinguishesMissing() = runTest {
+        val repo = repository()
+        val code = "12345678"
+        val local = banana.copy(barcode = code, kind = "Recipe", id = 9)
+        coEvery { dao.barcodeFood(code) } returns local
+        assertEquals(local, repo.lookupBarcode(code).getOrThrow())
+        coVerify(exactly = 0) { api.lookup(code) }
+        val edited = repo.saveBarcodeFood(local.copy(name = "Edited"))
+        assertEquals(9L, edited.id)
+        coVerify { dao.putFood(edited) }
+        coEvery { dao.barcodeFood(code) } returns null
+        coEvery { api.lookup(code) } returns Lookup(null)
+        assertNull(repo.lookupBarcode(code).getOrThrow())
+    }
     @Test fun recipePortionAndMealWeek() {
         val ingredient = Ingredient("Test food", 200.0, Nutrition(100.0, 10.0, 5.0, 2.0))
         val recipe = Recipe("Test batch", 4.0, listOf(ingredient))

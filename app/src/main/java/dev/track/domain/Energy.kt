@@ -2,11 +2,22 @@ package dev.track.domain
 
 import kotlin.math.roundToInt
 
-data class Nutrition(val kcal: Double=0.0, val protein: Double=0.0, val carbs: Double=0.0, val fat: Double=0.0) {
-    operator fun times(scale: Double) = Nutrition(kcal*scale, protein*scale, carbs*scale, fat*scale)
-    operator fun plus(other: Nutrition) = Nutrition(kcal+other.kcal,protein+other.protein,carbs+other.carbs,fat+other.fat)
-    fun valid() = kcal in 0.0..1000.0 && listOf(protein,carbs,fat).all { it in 0.0..100.0 }
+data class Nutrition(
+    val kcal: Double=0.0, val protein: Double=0.0, val carbs: Double=0.0, val fat: Double=0.0,
+    val saturatedFat: Double?=null, val cholesterolMg: Double?=null, val sodiumMg: Double?=null,
+    val fiber: Double?=null, val sugars: Double?=null,
+) {
+    operator fun times(scale: Double) = Nutrition(kcal*scale, protein*scale, carbs*scale, fat*scale,
+        saturatedFat?.times(scale), cholesterolMg?.times(scale), sodiumMg?.times(scale),
+        fiber?.times(scale), sugars?.times(scale))
+    operator fun plus(other: Nutrition) = Nutrition(kcal+other.kcal,protein+other.protein,carbs+other.carbs,fat+other.fat,
+        sumKnown(saturatedFat,other.saturatedFat), sumKnown(cholesterolMg,other.cholesterolMg),
+        sumKnown(sodiumMg,other.sodiumMg), sumKnown(fiber,other.fiber), sumKnown(sugars,other.sugars))
+    fun valid() = kcal in 0.0..1000.0 && listOf(protein,carbs,fat).all { it in 0.0..100.0 } &&
+        listOfNotNull(saturatedFat, fiber, sugars).all { it in 0.0..100.0 } &&
+        listOfNotNull(cholesterolMg, sodiumMg).all { it in 0.0..100000.0 }
 }
+private fun sumKnown(a: Double?, b: Double?): Double? = if (a != null && b != null) a + b else null
 fun kg(value: Double, imperial: Boolean) = if(imperial) value * 0.45359237 else value
 fun cm(value: Double, imperial: Boolean) = if(imperial) value * 2.54 else value
 // Mifflin-St Jeor: 10 kg + 6.25 cm - 5 years + 5 (male) or -161 (female).

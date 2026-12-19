@@ -10,14 +10,29 @@ import kotlinx.coroutines.sync.withLock
 import retrofit2.http.*
 
 data class Response(@SerializedName("hits") val products:List<Product>?)
-data class Product(@SerializedName("product_name") val name:String?,val nutriments:Facts?)
+data class Product(@SerializedName("product_name") val name:String?,val nutriments:Facts?,
+    val brands: String? = null, val serving_quantity: Double? = null, val serving_quantity_unit: String? = null)
 data class Facts(@SerializedName("energy-kcal_100g") val calories:Double?, val proteins_100g:Double?,
-    val carbohydrates_100g:Double?, val fat_100g:Double?)
+    val carbohydrates_100g:Double?, val fat_100g:Double?,
+    @SerializedName("saturated-fat_100g") val saturatedFat: Double? = null,
+    val cholesterol_100g: Double? = null, val sodium_100g: Double? = null,
+    val fiber_100g: Double? = null, val sugars_100g: Double? = null)
+
+private fun Product.toFood(barcode: String? = null): Entry? {
+    val label = name?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val f = nutriments
+    val nutrition = Nutrition(f?.calories ?: -1.0, f?.proteins_100g ?: -1.0,
+        f?.carbohydrates_100g ?: -1.0, f?.fat_100g ?: -1.0,
+        f?.saturatedFat, f?.cholesterol_100g?.times(1000), f?.sodium_100g?.times(1000),
+        f?.fiber_100g, f?.sugars_100g)
+    val grams = serving_quantity?.takeIf { serving_quantity_unit == "g" && it in 0.1..5000.0 }
+    return Entry("", "Food", label, 100.0, nutrition, barcode = barcode, brand = brands, servingGrams = grams)
+}
 data class Lookup(val product:Product?)
 interface FoodApi {
-    @GET("api/v2/product/{code}.json?fields=product_name,nutriments")
+    @GET("api/v2/product/{code}.json?fields=product_name,nutriments,brands,serving_quantity,serving_quantity_unit")
     suspend fun lookup(@Path("code") code:String):Lookup
-    @GET("https://search.openfoodfacts.org/search?page_size=20&fields=product_name,nutriments")
+    @GET("https://search.openfoodfacts.org/search?page_size=20&fields=product_name,nutriments,brands,serving_quantity,serving_quantity_unit")
     suspend fun search(@Query("q") query:String):Response
 }
 class Repository @Inject constructor(
@@ -28,6 +43,32 @@ class Repository @Inject constructor(
     val profile=dao.profile()
     val history=dao.history()
     fun recipes() = dao.recipes()
+    suspend fun lookupBarcode(code: String): Result<Entry?> = try {
+        Result.success(dao.barcodeFood(code) ?: api.lookup(code).product?.toFood(code))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: retrofit2.HttpException) {
+        if(e.code() == 404) Result.success(null) else Result.failure(e)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
+    suspend fun saveBarcodeFood(food: Entry): Entry {
+        val code = requireNotNull(food.barcode)
+        require(code.matches(Regex("[0-9]{8,14}")) && food.name.isNotBlank() && food.nutrients.valid())
+        require(food.servingGrams == null || food.servingGrams in 0.1..5000.0)
+        val existing = dao.barcodeFood(code)
+        val saved = food.copy(id = existing?.id ?: 0, day = "", kind = "Recipe", amount = 100.0, meal = "", energy = 0.0)
+        dao.putFood(saved)
+        return saved
+    }
+
+    suspend fun recordFoods(entries: List<Entry>) {
+        require(entries.all { it.kind == "Food" && it.amount in 0.1..5000.0 && it.nutrients.valid() })
+        if(entries.isNotEmpty()) dao.add(*entries.map {
+            it.copy(id = 0, nutrients = it.nutrients * (it.amount / 100))
+        }.toTypedArray())
+    }
     suspend fun saveRecipe(recipe: Recipe) {
         require(recipe.valid())
         dao.addRecipe(recipe)
@@ -79,13 +120,7 @@ class Repository @Inject constructor(
         val text=query.trim()
         val products=if(allowBarcode && text.matches(Regex("[0-9]{8,14}"))) listOfNotNull(api.lookup(text).product)
             else api.search(text).products.orEmpty()
-        Result.success(products.mapNotNull {
-            val f=it.nutriments ?: return@mapNotNull null
-            if(it.name.isNullOrBlank()) return@mapNotNull null
-            val n=Nutrition(f.calories?:return@mapNotNull null,f.proteins_100g?:return@mapNotNull null,
-                f.carbohydrates_100g?:return@mapNotNull null,f.fat_100g?:return@mapNotNull null)
-            if(n.valid()) Entry("","Food",it.name,100.0,n) else null
-        })
+        Result.success(products.mapNotNull { it.toFood()?.takeIf { food -> food.nutrients.valid() } })
     } catch(e:CancellationException) { throw e }
       catch(e:Exception) { Result.failure(e) }
 }

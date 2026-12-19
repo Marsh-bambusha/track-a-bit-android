@@ -31,8 +31,8 @@ import dev.track.domain.*
     var meal by rememberSaveable { mutableIntStateOf(0) }
     var mode by rememberSaveable { mutableIntStateOf(0) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var barcodeOpen by rememberSaveable { mutableStateOf(false) }
     var photo by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    var digits by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     val camera=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { picture ->
         if(picture!=null) { photo=picture;mode=0 }
@@ -46,18 +46,7 @@ import dev.track.domain.*
                 catch(e:android.content.ActivityNotFoundException){message="No camera app available. Enter the food manually."}
                 catch(e:SecurityException){message="Camera unavailable. Enter the food manually."}
             2 -> {
-                mode=3
-                model.clearResults()
-                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(context).startScan()
-                    .addOnSuccessListener { code ->
-                        if(mode==3) {
-                            val value=code.rawValue.orEmpty()
-                            if(value.matches(Regex("[0-9]{8,14}"))) {digits=value;model.search(value)}
-                            else message="Use a numeric product barcode."
-                        }
-                    }.addOnFailureListener {
-                        if(mode==3) message="Scanner unavailable. Type the barcode below."
-                    }
+                barcodeOpen = true
             }
         }
     }
@@ -84,6 +73,10 @@ import dev.track.domain.*
     fun log(item:Entry,custom:Boolean=false) {
         model.add(item.copy(id=0,day=day.date.toString(),kind="Food",meal=meals[meal],amount=amount),custom)
     }
+    if (barcodeOpen) BarcodeFoodDialogs(model, { barcodeOpen = false }) { food, serving ->
+        model.add(food.copy(id = 0, day = day.date.toString(), kind = "Food", meal = meals[meal], amount = serving))
+        barcodeOpen = false
+    }
     if (searchOpen) {
         FoodSearchWindow(model, meals, meal, grams, onClose = {
             model.clearResults()
@@ -91,6 +84,10 @@ import dev.track.domain.*
         }, onCreateCustom = {
             model.clearResults()
             mode = 0
+            searchOpen = false
+        }, day = day, onBatch = { entries ->
+            model.logFoods(entries)
+            model.clearResults()
             searchOpen = false
         }) { food, serving, mealIndex ->
             model.add(food.copy(id=0, day=day.date.toString(), kind="Food", meal=meals[mealIndex], amount=serving))
@@ -118,12 +115,6 @@ import dev.track.domain.*
     } else {
         val state by model.searchState.collectAsStateWithLifecycle()
 
-        if(mode==3) {
-                Text("Open Food Facts · ODbL")
-                NumberBox("Barcode number",digits,14){ digits=it }
-                Button({model.search(digits)},enabled=digits.matches(Regex("[0-9]{8,14}")) && state.message!="Searching…"){Text("Look up barcode")}
-            if(state.message.isNotBlank()) Text(state.message)
-        }
         val items=if(mode!=2) state.foods else day.history.filter { it.kind=="Recipe" }
             .sortedByDescending { it.id }.distinctBy { it.name.lowercase(java.util.Locale.ROOT) }
         if(mode==2 && items.isEmpty()) Text("Custom foods appear here for reuse.")

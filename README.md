@@ -2,7 +2,7 @@
 
 > Energy estimates are approximate and are not medical advice.
 
-**[Download Track-a-Bit.apk v1.1.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.1.0/Track-a-Bit.apk)** · Latest release
+**[Download Track-a-Bit.apk v1.2.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.2.0/Track-a-Bit.apk)** · Latest release
 
 On Android 8.0 or newer, open this page on your phone, tap the download link, open **Track-a-Bit.apk** and choose **Install**. No GitHub account or development tools are required.
 
@@ -14,10 +14,10 @@ An offline-first Android app for tracking meals, daily calorie targets, hydratio
 
 *Health Connect step sync, wearable data, camera capture, and physical barcode scanning are being tested on real devices.*
 
-- **Day (dashboard)** — See calories remaining, calories burned, steps, tappable macro breakdowns, water intake and a seven-day meal streak.
+- **Day (dashboard)** — See steps and calories burned side by side. Tap any macro to compare daily and weekly nutrient totals. Track calories remaining, water intake and your seven-day meal streak.
 - **Goal planner** — Set a target weight and date, review an estimate or choose a personal limit for today or every day.
-- **Food diary** — Search Indian catalogs and Open Food Facts in one window, preview the macros for a weighed portion, and save custom foods for reuse. Scan or type a barcode, or use Camera as a reference for manual entry.
-- **Recipes** — Build recipes from individual ingredients, set batch servings and log the fraction you ate.
+- **Food diary** — Search Indian catalogs and Open Food Facts in one window, preview the macros for a weighed portion, and save custom foods for reuse. Use voice search where available, select multiple foods or repeat a recent meal. Scan or type a barcode to edit a match or create a missing product. Camera remains available for manual entry.
+- **Recipes** — Start from scratch, paste a recipe or import a photo, PDF or text file. Review ingredient matches and amounts, set batch servings and log the fraction you ate.
 - **Move** — Log workouts and steps, read or send selected data with Health Connect, and chart weigh-ins in the **Weight** tab.
 - **Extras** — Add a home-screen widget, enable weekly summaries or export diary entries to CSV.
 
@@ -39,9 +39,9 @@ The debug APK is generated in `app/build/outputs/apk/debug/`. Android tests requ
 
 ## Privacy and integrations
 
-The diary stays on the device. Online product lookup sends the search text or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition.
+The diary stays on the device. Online product lookup sends the search text or barcode to [Open Food Facts](https://world.openfoodfacts.org/) (ODbL). No API key is required. Barcode scanning uses Google Play services. Camera previews stay in memory and do not estimate nutrition. Recipe text recognition runs on the device. Voice search uses your Android speech provider.
 
-On Day, tap **Connect** beside calories burned to grant read-only access to active calories. **Connect steps** requests separate read-only access to steps. On Move, **Connect health data** requires read and write access for steps, workouts and weight before enabling Health Connect actions.
+On Day, tap **Connect** in Health Connect to request read-only access to steps and active calories. On Move, **Connect health data** requires read and write access for steps, workouts and weight before enabling Health Connect actions.
 
 - **Reads** — Day shows active calories burned for the selected date when a compatible fitness app has written that data to Health Connect. Day refreshes while visible and offers a manual sync. Without a reading it shows a workout estimate. The food allowance stays unchanged. Day also shows the Health Connect step total for that date when access and records are available. On Move, **Read selected day** shows total steps, workout sessions and weight readings for the selected date.
 - **Writes** — On Move, tap **Send** on a selected diary entry to write a step count, workout session or weight reading to Health Connect.

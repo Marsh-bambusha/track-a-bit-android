@@ -44,48 +44,82 @@ suspend fun readBurned(client:HealthConnectClient,date:LocalDate):BurnReading {
       catch(e:Exception) { BurnReading(BurnStatus.ERROR) }
 }
 
-@Composable fun BurnTracker(day:Day) {
-    val context=LocalContext.current
-    val lifecycle=LocalLifecycleOwner.current.lifecycle
+@Composable
+internal fun HealthConnectSummary(day: Day) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var refresh by remember { mutableIntStateOf(0) }
-    var reading by remember(day.date) { mutableStateOf(BurnReading(BurnStatus.CHECKING)) }
-    val request=rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
+    var burn by remember(day.date) { mutableStateOf(BurnReading(BurnStatus.CHECKING)) }
+    var steps by remember(day.date) { mutableStateOf(StepReading(BurnStatus.CHECKING)) }
+    val permissions = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) {
         refresh++
     }
-    LaunchedEffect(day.date,refresh,lifecycle) {
+    LaunchedEffect(day.date, refresh, lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             do {
-                reading=try {
-                    if(HealthConnectClient.getSdkStatus(context)==HealthConnectClient.SDK_AVAILABLE)
-                        readBurned(HealthConnectClient.getOrCreate(context),day.date)
-                    else BurnReading(BurnStatus.UNAVAILABLE)
-                } catch(e:CancellationException) {throw e}
-                  catch(e:Exception) {BurnReading(BurnStatus.ERROR)}
+                try {
+                    if (HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE) {
+                        val client = HealthConnectClient.getOrCreate(context)
+                        burn = readBurned(client, day.date)
+                        steps = readDailySteps(client, day.date)
+                    } else {
+                        burn = BurnReading(BurnStatus.UNAVAILABLE)
+                        steps = StepReading(BurnStatus.UNAVAILABLE)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    burn = BurnReading(BurnStatus.ERROR)
+                    steps = StepReading(BurnStatus.ERROR)
+                }
                 delay(60000)
-            } while(day.date==LocalDate.now())
+            } while (day.date == LocalDate.now())
         }
     }
-    val status=reading.status
-    val source=when(status) {
-        BurnStatus.SYNCED -> "Health Connect · active energy"
-        BurnStatus.EMPTY -> "Workout estimate · no synced data"
-        BurnStatus.ERROR -> "Workout estimate · sync failed"
-        BurnStatus.UNAVAILABLE -> "Workout estimate · Health Connect unavailable"
-        else -> "Workout estimate"
+    val needed = buildSet {
+        if (burn.status == BurnStatus.NEEDS_ACCESS) add(readBurn)
+        if (steps.status == BurnStatus.NEEDS_ACCESS) add(readStepsPermission)
     }
-    HorizontalDivider(color=Color.White.copy(alpha=.16f))
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("${reading.displayed(day)} kcal burned",fontSize=17.sp,color=Color.White,fontWeight=FontWeight.Bold)
-            Text(source,fontSize=12.sp,lineHeight=16.sp,color=Color(0xffd4e6df))
+    val local = day.rows.filter { it.kind == "Steps" }.sumOf { it.amount }.toLong()
+    Panel {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Health Connect", style = MaterialTheme.typography.titleMedium)
+            val available = listOf(burn.status, steps.status).any { it !in setOf(BurnStatus.UNAVAILABLE, BurnStatus.CHECKING) }
+            if (available) TextButton({
+                if (needed.isEmpty()) refresh++ else try {
+                    permissions.launch(needed)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    burn = BurnReading(BurnStatus.UNAVAILABLE)
+                    steps = StepReading(BurnStatus.UNAVAILABLE)
+                }
+            }) { Text(if (needed.isEmpty()) "Sync" else "Connect") }
         }
-        if(status!=BurnStatus.UNAVAILABLE && status!=BurnStatus.CHECKING) {
-            TextButton({
-                if(status==BurnStatus.NEEDS_ACCESS) {
-                    try { request.launch(setOf(readBurn)) }
-                    catch(e:android.content.ActivityNotFoundException){reading=BurnReading(BurnStatus.UNAVAILABLE)}
-                } else refresh++
-            }) { Text(if(status==BurnStatus.NEEDS_ACCESS)"Connect" else "Sync",color=Color(0xffc1f480)) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HealthMetric("Steps", steps.count?.let { "$it steps" } ?: if (local > 0) "$local steps" else "—",
+                if (steps.count != null) "Synced" else if (local > 0) "Manually logged" else metricStatus(steps.status),
+                Modifier.weight(1f))
+            HealthMetric("Calories burned", "${burn.displayed(day)} kcal burned",
+                if (burn.status == BurnStatus.SYNCED) "Active energy" else "Workout estimate",
+                Modifier.weight(1f))
+        }
+    }
+}
+
+private fun metricStatus(status: BurnStatus): String = when(status) {
+    BurnStatus.CHECKING -> "Checking"
+    BurnStatus.NEEDS_ACCESS -> "Access needed"
+    BurnStatus.ERROR -> "Sync failed"
+    BurnStatus.UNAVAILABLE -> "Unavailable"
+    else -> "No step records"
+}
+
+@Composable
+private fun HealthMetric(label: String, value: String, status: String, modifier: Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.titleMedium)
+            Text(status, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

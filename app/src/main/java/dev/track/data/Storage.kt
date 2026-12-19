@@ -19,7 +19,8 @@ data class Profile(val age:Int, val height:Double, val weight:Double, val male:B
 @Entity
 data class Entry(val day:String, val kind:String, val name:String, val amount:Double,
     @Embedded val nutrients:Nutrition=Nutrition(), val meal:String="", val energy:Double=0.0,
-    @PrimaryKey(autoGenerate=true) val id:Long=0)
+    @PrimaryKey(autoGenerate=true) val id:Long=0,
+    val barcode: String? = null, val brand: String? = null, val servingGrams: Double? = null)
 
 @Dao
 interface DiaryDao {
@@ -30,12 +31,24 @@ interface DiaryDao {
     @Delete suspend fun remove(entry:Entry)
     @Query("SELECT * FROM Recipe ORDER BY id DESC") fun recipes(): Flow<List<Recipe>>
     @Insert suspend fun addRecipe(recipe: Recipe)
+    @Query("SELECT * FROM Entry WHERE kind='Recipe' AND barcode=:barcode ORDER BY id DESC LIMIT 1")
+    suspend fun barcodeFood(barcode: String): Entry?
+    @Upsert suspend fun putFood(entry: Entry)
 }
-@Database(entities=[Profile::class, Entry::class, Recipe::class],version=3,exportSchema=false)
+@Database(entities=[Profile::class, Entry::class, Recipe::class],version=4,exportSchema=false)
 @TypeConverters(RecipeConverters::class)
 abstract class DiaryDb: RoomDatabase() {
     abstract fun diary():DiaryDao
     companion object {
+        val foodMigration = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                listOf("saturatedFat", "cholesterolMg", "sodiumMg", "fiber", "sugars", "servingGrams").forEach {
+                    db.execSQL("ALTER TABLE Entry ADD COLUMN $it REAL")
+                }
+                db.execSQL("ALTER TABLE Entry ADD COLUMN barcode TEXT")
+                db.execSQL("ALTER TABLE Entry ADD COLUMN brand TEXT")
+            }
+        }
         val recipeMigration = object : androidx.room.migration.Migration(2, 3) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL(

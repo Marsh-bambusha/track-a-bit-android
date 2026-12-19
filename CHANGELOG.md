@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.0 — 2026-12-19
+
+### Added
+
+- Paste a recipe or import a photo, PDF or text file. Review ingredient amounts and servings before saving.
+- Explore daily and weekly nutrition in one chart. See saturated fat, cholesterol, sodium, fiber and sugars when available.
+- Edit scanned foods, create a product for an unknown barcode or scan again.
+- Search by voice on supported devices, select several foods at once and reuse recent meals.
+
+### Changed
+
+- Day shows steps and calories burned side by side with one Health Connect control.
+- Food search now matches the green app theme and groups results under All, My Foods, Meals and Recipes.
+- Saved product edits apply to future logs. Previous diary entries keep their original nutrition.
+
 ## 1.1.0
 
 ### Added

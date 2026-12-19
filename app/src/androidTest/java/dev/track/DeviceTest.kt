@@ -10,6 +10,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import org.junit.*
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import androidx.lifecycle.viewModelScope
 
 class DeviceTest {
@@ -87,8 +88,9 @@ class DeviceTest {
         search.performTextReplacement("test oat product")
         waitFor("Oats")
         compose.onNodeWithText("Oats").performClick()
-        waitFor("Log serving")
-        tap("Log serving")
+        waitFor("Queue serving")
+        tap("Queue serving")
+        compose.onNodeWithContentDescription("Log selected items").performClick()
         compose.waitUntil(10000) { model.day.value?.eaten?.kcal==350.0 }
         tab("Day")
         waitFor("1786 kcal left")
@@ -114,11 +116,11 @@ class DeviceTest {
         startDiary()
         tab("Food")
         tap("Recipes")
-        tap("Create recipe")
-        input("Recipe name", "Test bowl")
-        input("Total servings", "2")
-        tap("Enter ingredient manually")
-        input("Ingredient name", "Test grain")
+        tap("Import recipe")
+        input("Recipe text", "Test bowl\nServes 2\nIngredients:\n100 g Test grain\nMethod:\nCook.")
+        tap("Review ingredients")
+        compose.onNodeWithText("Save recipe").assertIsNotEnabled()
+        tap("Enter nutrition")
         input("Ingredient calories", "100")
         input("Ingredient protein (g)", "10")
         input("Ingredient carbs (g)", "10")
@@ -132,10 +134,40 @@ class DeviceTest {
         compose.waitUntil(10000) { model.day.value?.eaten?.kcal == 25.0 }
         tab("Day")
         waitFor("7-day meal streak")
-        waitFor("Daily steps")
+        waitFor("Steps")
         tap("Protein")
-        waitFor("Test bowl · 2.5 g")
+        waitFor("Macronutrients")
+        tap("View All Nutrients")
+        waitFor("Test bowl · Breakfast")
     }
+
+    @Test fun readsRecipeFilesOnDevice() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+        val text = java.io.File.createTempFile("recipe-test", ".txt", context.cacheDir)
+        val pdf = java.io.File.createTempFile("recipe-test", ".pdf", context.cacheDir)
+        try {
+            text.writeText("Test bowl\nServes 2\nIngredients:\n100 g rice")
+            val fromText = readRecipeDocument(context, android.net.Uri.fromFile(text))
+            assertEquals(2.0, parseRecipeDraft(fromText).servings)
+            val document = android.graphics.pdf.PdfDocument()
+            try {
+                val page = document.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(420, 560, 1).create())
+                val paint = android.graphics.Paint().apply { textSize = 30f; color = android.graphics.Color.BLACK }
+                page.canvas.drawText("Ingredients", 25f, 55f, paint)
+                page.canvas.drawText("100 g rice", 25f, 100f, paint)
+                document.finishPage(page)
+                pdf.outputStream().use(document::writeTo)
+            } finally {
+                document.close()
+            }
+            val fromPdf = readRecipeDocument(context, android.net.Uri.fromFile(pdf))
+            assertTrue(fromPdf.contains("rice", ignoreCase = true))
+        } finally {
+            text.delete()
+            pdf.delete()
+        }
+    }
+
     @Test fun personalPlan() {
         startDiary()
         tap("Edit goal")

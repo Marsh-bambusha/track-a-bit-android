@@ -72,17 +72,16 @@ private val ink=Color(0xff102c25)
                 Text("${(used*100).roundToInt()}%",color=lime,fontWeight=FontWeight.Bold,fontSize=14.sp)
             }
         }
-        BurnTracker(day)
     }
-    DaySteps(day)
-    var selectedMacro by remember { mutableStateOf<MacroKind?>(null) }
+    HealthConnectSummary(day)
+    var showMacros by remember { mutableStateOf(false) }
     Panel {
         Text("Macros",fontWeight=FontWeight.Bold,fontSize=17.sp)
-        Macro(MacroKind.PROTEIN,day.eaten.protein,goal.protein,Color(0xff32bd90)) { selectedMacro = MacroKind.PROTEIN }
-        Macro(MacroKind.CARBS,day.eaten.carbs,goal.carbs,Color(0xffeea854)) { selectedMacro = MacroKind.CARBS }
-        Macro(MacroKind.FAT,day.eaten.fat,goal.fat,Color(0xff9b8af2)) { selectedMacro = MacroKind.FAT }
+        Macro(MacroKind.PROTEIN,day.eaten.protein,goal.protein,Color(0xff32bd90)) { showMacros = true }
+        Macro(MacroKind.CARBS,day.eaten.carbs,goal.carbs,Color(0xffeea854)) { showMacros = true }
+        Macro(MacroKind.FAT,day.eaten.fat,goal.fat,Color(0xff9b8af2)) { showMacros = true }
     }
-    selectedMacro?.let { MacroDetails(day, goal, it) { selectedMacro = null } }
+    if (showMacros) NutrientSummary(day) { showMacros = false }
 }
 @Composable private fun Macro(kind:MacroKind,value:Double,target:Double,color:Color,onClick:()->Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)

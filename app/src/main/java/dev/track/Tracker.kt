@@ -21,7 +21,7 @@ object Wiring {
 
     @Provides @Singleton fun diary(app:Application):DiaryDao =
         Room.databaseBuilder(app,DiaryDb::class.java,"diary.db")
-            .addMigrations(DiaryDb.planMigration, DiaryDb.recipeMigration).build().diary()
+            .addMigrations(DiaryDb.planMigration, DiaryDb.recipeMigration, DiaryDb.foodMigration).build().diary()
     @Provides @Singleton fun api():FoodApi {
         val client=OkHttpClient.Builder().addInterceptor {
             it.proceed(it.request().newBuilder().header("User-Agent","TrackABit/1.0 (Android dev.track)").build())
