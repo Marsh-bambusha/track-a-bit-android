@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Scan products offline using 431,404 USDA FoodData Central barcode records and 22,016 PackSense India records.
+
+### Changed
+
+- Barcode lookup checks your saved foods first, then offline catalogs and worldwide Open Food Facts results. It recognizes equivalent zero-padded barcodes.
+- Review incomplete or all-zero nutrition values against the package label before logging a product.
+
 ## 1.3.0 — 2026-12-19
 
 ### Added

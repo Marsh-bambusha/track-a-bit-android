@@ -130,6 +130,10 @@ import dev.track.domain.*
 
 @Composable internal fun FoodSearchSources() {
     val links = androidx.compose.ui.platform.LocalUriHandler.current
+    Text("Barcodes check saved foods, PackSense India and USDA before worldwide Open Food Facts lookup. Verify nutrition against the package.")
+    TextButton({ links.openUri("https://fdc.nal.usda.gov/download-datasets") }) {
+        Text("USDA FoodData Central · Branded Foods")
+    }
     Text("After you pause typing, search text can be sent to Open Food Facts.")
     TextButton({ links.openUri("https://world.openfoodfacts.org/") }) { Text("Open Food Facts (ODbL)") }
     TextButton({ links.openUri("https://getkatori.com/data") }) { Text("Katori recipe data (CC BY 4.0)") }

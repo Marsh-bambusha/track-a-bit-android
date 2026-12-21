@@ -7,7 +7,10 @@ import kotlinx.coroutines.withContext
 import java.text.Normalizer
 import java.util.Locale
 
-class IndianFoodCatalog(private val load: () -> List<String>) {
+class IndianFoodCatalog(private val assets: AssetManager? = null, private val load: () -> List<String>) {
+    private val barcodes by lazy { assets?.let(::BarcodeCatalog) }
+    suspend fun barcode(code: String) = barcodes?.find(code)
+
     private data class Match(val entry: Entry, val key: String)
 
     private val index by lazy {
@@ -46,7 +49,7 @@ class IndianFoodCatalog(private val load: () -> List<String>) {
                 .replace(separators, " ")
                 .trim()
 
-        fun fromAssets(assets: AssetManager) = IndianFoodCatalog {
+        fun fromAssets(assets: AssetManager) = IndianFoodCatalog(assets) {
             listOf("katori-recipes.tsv", "india-packaged-foods.tsv", "off-india-products.tsv").flatMap { file ->
                 assets.open(file).bufferedReader(Charsets.UTF_8).use { it.readLines() }
             }

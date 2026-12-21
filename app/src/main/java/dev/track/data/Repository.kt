@@ -17,7 +17,7 @@ import retrofit2.http.*
 data class Response(@SerializedName("hits") val products:List<Product>?)
 data class Product(@SerializedName("product_name") val name:String?,val nutriments:Facts?,
     @field:JsonAdapter(BrandReader::class) val brands: String? = null,
-    val serving_quantity: Double? = null, val serving_quantity_unit: String? = null)
+    val serving_quantity: Double? = null, val serving_quantity_unit: String? = null, val code: String? = null)
 
 // Search returns brand tags, while barcode lookup can return a plain label.
 class BrandReader : JsonDeserializer<String> {
@@ -51,7 +51,7 @@ data class Lookup(val product:Product?)
 interface FoodApi {
     @GET("api/v2/product/{code}.json?fields=product_name,nutriments,brands,serving_quantity,serving_quantity_unit")
     suspend fun lookup(@Path("code") code:String):Lookup
-    @GET("https://search.openfoodfacts.org/search?page_size=20&fields=product_name,nutriments,brands,serving_quantity,serving_quantity_unit")
+    @GET("https://search.openfoodfacts.org/search?page_size=20&fields=code,product_name,nutriments,brands,serving_quantity,serving_quantity_unit")
     suspend fun search(@Query("q") query:String):Response
 }
 class Repository @Inject constructor(
@@ -63,13 +63,35 @@ class Repository @Inject constructor(
     val history=dao.history()
     fun recipes() = dao.recipes()
     suspend fun lookupBarcode(code: String): Result<Entry?> = try {
-        Result.success(dao.barcodeFood(code) ?: api.lookup(code).product?.toFood(code))
+        require(code.matches(Regex("[0-9]{8,14}")))
+        Result.success(dao.barcodeFood(code) ?: resolveProduct(code))
     } catch (e: CancellationException) {
         throw e
-    } catch (e: retrofit2.HttpException) {
-        if(e.code() == 404) Result.success(null) else Result.failure(e)
     } catch (e: Exception) {
         Result.failure(e)
+    }
+
+    private suspend fun resolveProduct(code: String): Entry? {
+        val local = indianFoods.barcode(code)
+        if (local?.nutrients?.valid() == true) return local
+        var failure: Exception? = null
+        suspend fun attempt(fetch: suspend () -> Product?): Entry? = try {
+            fetch()?.toFood(code)?.reviewNutrition()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e !is retrofit2.HttpException || e.code() != 404) failure = e
+            null
+        }
+        val direct = attempt { api.lookup(code).product }
+        if (direct?.nutrients?.valid() == true) return direct
+        val indexed = attempt {
+            api.search(code).products?.firstOrNull { product ->
+                product.code?.let { barcodeKey(it) == barcodeKey(code) } == true
+            }
+        }
+        return indexed?.takeIf { it.nutrients.valid() } ?: direct ?: local ?: indexed
+            ?: failure?.let { throw it }
     }
 
     suspend fun saveBarcodeFood(food: Entry): Entry {

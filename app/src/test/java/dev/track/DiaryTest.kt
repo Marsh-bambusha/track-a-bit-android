@@ -48,7 +48,14 @@ class DiaryTest {
         coVerify { dao.putFood(edited) }
         coEvery { dao.barcodeFood(code) } returns null
         coEvery { api.lookup(code) } returns Lookup(null)
+        coEvery { api.search(code) } returns dev.track.data.Response(listOf(
+            Product("Wrong", null, code = "99999999")))
         assertNull(repo.lookupBarcode(code).getOrThrow())
+        coEvery { api.search(code) } returns dev.track.data.Response(listOf(
+            Product("Mustard", Facts(0.0, 0.0, 0.0, 0.0), code = code)))
+        val match = requireNotNull(repo.lookupBarcode(code).getOrThrow())
+        assertEquals("Mustard", match.name)
+        assertFalse(match.nutrients.valid())
     }
     @Test fun recipePortionAndMealWeek() {
         val ingredient = Ingredient("Test food", 200.0, Nutrition(100.0, 10.0, 5.0, 2.0))

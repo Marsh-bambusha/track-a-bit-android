@@ -22,6 +22,16 @@ class DeviceTest {
         override suspend fun search(query:String)=Response(listOf(Product("Oats",Facts(350.0,12.0,60.0,6.0))))
     },IndianFoodCatalog.fromAssets(ApplicationProvider.getApplicationContext<android.app.Application>().assets)))
     @After fun close() { model.viewModelScope.cancel(); db.close() }
+    @Test fun offlineBarcodeCatalogs() = runBlocking {
+        val catalog = IndianFoodCatalog.fromAssets(ApplicationProvider.getApplicationContext<android.app.Application>().assets)
+        val mustard = requireNotNull(catalog.barcode("8904120400882"))
+        assertEquals("American Yellow Mustard", mustard.name)
+        assertTrue(!mustard.nutrients.valid())
+        val pasta = requireNotNull(catalog.barcode("010978200500"))
+        assertEquals("RUMMO", pasta.brand)
+        assertEquals(375.0, pasta.nutrients.kcal, 0.01)
+        assertEquals(56.0, pasta.servingGrams!!, 0.01)
+    }
     @Test fun driveRestoreFeedback() {
         var busy by mutableStateOf(false)
         var ready by mutableStateOf(false)
