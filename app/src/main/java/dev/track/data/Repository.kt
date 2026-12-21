@@ -1,6 +1,11 @@
 package dev.track.data
 
 import com.google.gson.annotations.SerializedName
+import com.google.gson.annotations.JsonAdapter
+import com.google.gson.JsonDeserializer
+import com.google.gson.JsonDeserializationContext
+import com.google.gson.JsonElement
+import java.lang.reflect.Type
 import dev.track.domain.Nutrition
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -11,7 +16,21 @@ import retrofit2.http.*
 
 data class Response(@SerializedName("hits") val products:List<Product>?)
 data class Product(@SerializedName("product_name") val name:String?,val nutriments:Facts?,
-    val brands: String? = null, val serving_quantity: Double? = null, val serving_quantity_unit: String? = null)
+    @field:JsonAdapter(BrandReader::class) val brands: String? = null,
+    val serving_quantity: Double? = null, val serving_quantity_unit: String? = null)
+
+// Search returns brand tags, while barcode lookup can return a plain label.
+class BrandReader : JsonDeserializer<String> {
+    override fun deserialize(json: JsonElement, type: Type, context: JsonDeserializationContext): String? {
+        if (json.isJsonPrimitive && json.asJsonPrimitive.isString) return json.asString
+        if (!json.isJsonArray) return null
+        return json.asJsonArray.mapNotNull {
+            if (it.isJsonPrimitive && it.asJsonPrimitive.isString)
+                it.asString.removePrefix("xx:").replace('-', ' ').trim().ifBlank { null }
+            else null
+        }.distinct().joinToString(", ").ifBlank { null }
+    }
+}
 data class Facts(@SerializedName("energy-kcal_100g") val calories:Double?, val proteins_100g:Double?,
     val carbohydrates_100g:Double?, val fat_100g:Double?,
     @SerializedName("saturated-fat_100g") val saturatedFat: Double? = null,

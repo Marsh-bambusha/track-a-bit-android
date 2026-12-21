@@ -16,7 +16,8 @@ class LaunchTest {
                 dagger.hilt.android.EntryPointAccessors.fromApplication(compose.activity.application,Services::class.java).diary(),
                 Wiring.api(),Wiring.indianFoods(compose.activity.application))
             kotlinx.coroutines.runBlocking {
-                check(repo.search("oats").getOrThrow().isNotEmpty())
+                val query = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("query") ?: "oats"
+                check(repo.search(query).getOrThrow().isNotEmpty())
             }
         }
     }

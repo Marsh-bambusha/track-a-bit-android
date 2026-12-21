@@ -15,6 +15,11 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DiaryTest {
+    @Test fun mixedBrandFormats() {
+        val json = """{"hits":[{"brands":["xx:mattfield-farms",null,"xx:other"]},{"brands":"Bake-Co"},{"brands":[]},{},{"brands":{}}]}"""
+        val hits = com.google.gson.Gson().fromJson(json, dev.track.data.Response::class.java).products!!
+        org.junit.jupiter.api.Assertions.assertEquals(listOf("mattfield farms, other", "Bake-Co", null, null, null), hits.map { it.brands })
+    }
     @Test fun recipeImportPreservesUncertainMeasures() {
         val draft = parseRecipeDraft("Rice bowl\nServes 4\nIngredients:\n200 g rice\n1 cup peas\n0.5 kg carrots\nMethod:\nCook until tender.")
         assertEquals("Rice bowl", draft.name)
