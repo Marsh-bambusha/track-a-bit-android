@@ -311,7 +311,7 @@ The combined search window passed 14 unit tests and 6 Android 15 emulator tests.
 
 The portion and Day update passed 16 unit tests and 7 Android emulator tests. A version 2 emulator install opened with the version 3 database. Step permission, synced totals and empty data were tested with a simulated Health Connect client. A physical step source was not part of this run.
 
-The 1.3.0 release uses Android version code 4, up from 3 in 1.2.0. The build configuration stores both values in app/build.gradle. Version code is the number Android compares when installing an update. The release APK uses the same signing certificate as v1.2.0.
+The 1.4.0 release uses Android version code 5, up from 4 in 1.3.0. The build configuration stores both values in app/build.gradle. Version code is the number Android compares when installing an update. The release APK uses the same signing certificate as v1.3.0.
 
 ## Food search, barcode editing and nutrients
 
@@ -328,9 +328,9 @@ For v1.2.0, run `./gradlew assembleRelease testDebugUnitTest connectedDebugAndro
 
 ## Manual backup and first launch
 
-**v1.3.0 availability** — Google Cloud configuration is pending. Choose **Skip** and use **Profile → Back up to a file**. Keep the JSON private. Google sign-in and Drive transfers have not been verified.
+**v1.4.0 availability** — Google Drive access is limited to approved test users. Choose **Skip** and use **Profile → Back up to a file**. Keep the JSON private. A successful upload does not prove that a backup can be restored. Check the timestamp in the restore dialog before confirming replacement.
 
-A new installation offers Light, Dark and System default above the welcome actions. System default follows Android and is selected initially. The screen shows **Create account**, **Import a backup file** and **Skip** in a vertical list. Skip opens offline profile setup. Back returns to Welcome before saving. Once saved, the diary opens without Google. Once Google Cloud is configured, you can connect later in Profile. An existing profile opens Day, even after sign-out. An empty profile means onboarding has no saved row yet. Plan.kt only saves a Profile after the user supplies valid measurements. A returning Drive user can restore before filling in that form.
+A new installation offers Light, Dark and System default above the welcome actions. System default follows Android and is selected initially. The screen shows **Create account**, **Import a backup file** and **Skip** in a vertical list. Skip opens offline profile setup. Back returns to Welcome before saving. Once saved, the diary opens without Google. Approved testers can connect later in Profile. An existing profile opens Day, even after sign-out. An empty profile means onboarding has no saved row yet. Plan.kt only saves a Profile after the user supplies valid measurements. A returning Drive user can restore before filling in that form.
 
 All Kotlin paths below are relative to `app/src/main/java/dev/track/`.
 

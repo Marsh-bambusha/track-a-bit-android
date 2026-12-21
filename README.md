@@ -2,13 +2,13 @@
 
 > Energy estimates are approximate and are not medical advice.
 
-**[Download Track-a-Bit.apk v1.3.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.3.0/Track-a-Bit.apk)** · Latest release
+**[Download Track-a-Bit.apk v1.4.0](https://github.com/Marsh-bambusha/track-a-bit-android/releases/download/v1.4.0/Track-a-Bit.apk)** · Latest release
 
 On Android 8.0 or newer, open this page on your phone, tap the download link, open **Track-a-Bit.apk** and choose **Install**. No GitHub account or development tools are required.
 
 Install over the previous GitHub release to keep your diary. If you use a debug build, save a JSON backup before uninstalling. Removing the app erases its diary.
 
-**First launch** — Choose **Skip** to start offline or **Import a backup file** to restore a diary. Google sign-in and Drive backups are pending setup in v1.3.0. Use local files for now.
+**First launch** — Choose **Skip** to start offline or **Import a backup file** to restore a diary. Google Drive access is limited to approved test users. Everyone can use local JSON backups.
 
 An offline-first Android app for tracking meals, daily calorie targets, hydration, workouts and weight trends. Built with Kotlin, Jetpack Compose, Material 3 and Room.
 
@@ -60,9 +60,9 @@ CSV exports are unencrypted and should be handled as private data. Energy estima
 - [Indian Packaged Foods (636 usable records)](https://data.mendeley.com/datasets/rhswn9z9xr/1) — License: CC BY 4.0
 - [PackSense India product records (6,580 rows from Open Food Facts)](https://huggingface.co/datasets/PackSense/packsense-india) — License: Open Database License (ODbL 1.0)
 
-### Barcode lookup on main
+### Barcode lookup
 
-The scanner checks saved foods, then the offline indexes below. When needed it tries the worldwide Open Food Facts product and search APIs. Only an exact barcode match or its zero-padded equivalent is accepted from search. Check the package label before logging. These additions are not in the v1.3.0 APK.
+The scanner checks saved foods, then the offline indexes below. When needed it tries the worldwide Open Food Facts product and search APIs. Only an exact barcode match or its zero-padded equivalent is accepted from search. Check the package label before logging.
 
 - [USDA FoodData Central, Branded Foods](https://fdc.nal.usda.gov/download-datasets) — 431,404 codes, mostly US products. Public domain. Build the index with Python 3.11+ using `python tools/build_usda.py FoodData_Central_branded_food_csv_2026-10-29.zip`.
 - [PackSense India](https://huggingface.co/datasets/PackSense/packsense-india) — 22,016 barcode rows, separate from the name search catalog. Adapted from [Open Food Facts](https://world.openfoodfacts.org/) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The adapted index is available in `app/src/main/assets/india-barcodes.tsv` under the same license.

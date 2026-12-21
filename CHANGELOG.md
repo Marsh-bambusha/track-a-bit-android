@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 — 2026-12-21
 
 ### Added
 
@@ -8,6 +8,8 @@
 
 ### Changed
 
+- Online food search now handles products with multiple brand names.
+- Drive backup and restore show progress and explain connection failures. Read requests can recover from interrupted connections. Drive remains limited to approved test users.
 - Barcode lookup checks your saved foods first, then offline catalogs and worldwide Open Food Facts results. It recognizes equivalent zero-padded barcodes.
 - Review incomplete or all-zero nutrition values against the package label before logging a product.
 
