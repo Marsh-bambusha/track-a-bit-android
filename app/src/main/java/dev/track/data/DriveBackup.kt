@@ -17,10 +17,13 @@ object DriveBackup {
     private const val UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
     private val client = OkHttpClient.Builder().followRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(90, TimeUnit.SECONDS).build()
+    private val reader = client.newBuilder().retryOnConnectionFailure(true).build()
 
     private suspend fun <T> request(token: String, builder: Request.Builder, read: (InputStream) -> T): T =
         suspendCancellableCoroutine { result ->
-            val call = client.newCall(builder.header("Authorization", "Bearer $token").build())
+            val request = builder.header("Authorization", "Bearer $token").build()
+            val transport = if (request.method() == "GET") reader else client
+            val call = transport.newCall(request)
             result.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) = result.resumeWithException(e)

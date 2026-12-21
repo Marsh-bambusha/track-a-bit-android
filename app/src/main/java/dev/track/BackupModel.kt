@@ -64,8 +64,14 @@ class BackupModel @Inject constructor(private val app: Application, private val 
                 message = e.explanation
             } catch (_: ApiException) {
                 message = "Google authorization failed. Check your connection, Play services and account access."
-            } catch (_: IOException) {
-                message = if (drive) "Cannot reach Google Drive. Check your network and try again."
+            } catch (e: IOException) {
+                message = if (drive) when (e) {
+                    is java.net.UnknownHostException -> "Drive address lookup failed. Try another network or check Private DNS."
+                    is javax.net.ssl.SSLException -> "Secure connection to Drive failed. Check your phone’s date and time and try another network."
+                    is java.io.InterruptedIOException -> "Drive transfer timed out or was interrupted. Try again on a stable connection."
+                    is java.net.ConnectException -> "Could not connect to Drive. Try switching between Wi-Fi and mobile data."
+                    else -> "Drive transfer interrupted. Check your connection and try again."
+                }
                     else "Cannot read or write the file. Check the file and available storage."
             } catch (_: Exception) {
                 message = if (drive) "Drive action failed. Check Google Play services and try again."

@@ -22,6 +22,32 @@ class DeviceTest {
         override suspend fun search(query:String)=Response(listOf(Product("Oats",Facts(350.0,12.0,60.0,6.0))))
     },IndianFoodCatalog.fromAssets(ApplicationProvider.getApplicationContext<android.app.Application>().assets)))
     @After fun close() { model.viewModelScope.cancel(); db.close() }
+    @Test fun driveRestoreFeedback() {
+        var busy by mutableStateOf(false)
+        var ready by mutableStateOf(false)
+        compose.setContent { DriveBackupButton(busy, "Drive address lookup failed.", true, ready) { busy = true } }
+        compose.onNodeWithText("Restore from Google Drive").performClick()
+        compose.onNodeWithText("Checking Drive…").assertIsDisplayed()
+        compose.runOnIdle { busy = false }
+        compose.onNodeWithText("Drive address lookup failed.").assertIsDisplayed()
+        compose.onNodeWithText("OK").performClick()
+        compose.onNodeWithText("Restore from Google Drive").performClick()
+        compose.runOnIdle { ready = true; busy = false }
+        compose.onNodeWithText("Could not load backup").assertDoesNotExist()
+    }
+    @Test fun driveUploadFeedback() {
+        var busy by mutableStateOf(false)
+        var message by mutableStateOf("")
+        compose.setContent { DriveBackupButton(busy, message) { busy = true; message = "" } }
+        for (result in listOf("Backup saved to your Google Drive.", "Cannot reach Google Drive.")) {
+            compose.onNodeWithText("Back up now").performClick()
+            compose.onNodeWithText("Backing up…").assertIsDisplayed()
+            compose.runOnIdle { message = result; busy = false }
+            compose.onNodeWithText(result).assertIsDisplayed()
+            compose.onNodeWithText("OK").performClick()
+            compose.onNodeWithText("Google Drive backup").assertDoesNotExist()
+        }
+    }
     @Test fun welcomeAndFileConfirmation() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
         val backup = BackupModel(app, dao)

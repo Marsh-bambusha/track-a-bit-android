@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -81,8 +82,10 @@ internal fun BackupScreen(model: BackupModel, welcome: Boolean, onboarding: Bool
         Title("Backup and restore")
         if (model.signedIn) {
             Text("Drive stores one backup. Back up now replaces the previous copy. There is no automatic sync.")
-            if (!onboarding) Button({ model.authorize(DriveAction.UPLOAD) }, enabled = enabled) { Text("Back up now") }
-            OutlinedButton({ model.authorize(DriveAction.DOWNLOAD) }, enabled = enabled) { Text("Restore from Google Drive") }
+            if (!onboarding) DriveBackupButton(model.busy, model.message) { model.authorize(DriveAction.UPLOAD) }
+            DriveBackupButton(model.busy, model.message, restoring = true, ready = model.pending != null) {
+                model.authorize(DriveAction.DOWNLOAD)
+            }
             TextButton({ signingOut = true }, enabled = model.canSignOut) { Text("Sign out") }
         } else {
             Button(::connect, enabled = enabled) { Text("Create account with Google") }
@@ -106,6 +109,29 @@ internal fun BackupScreen(model: BackupModel, welcome: Boolean, onboarding: Bool
         text = { Text("Signing out never deletes local data. Your Google Drive backup stays in Drive. Any active transfer will be interrupted.") },
         confirmButton = { Button({ signingOut = false; model.signOut() }) { Text("Sign out") } },
         dismissButton = { TextButton({ signingOut = false }) { Text("Cancel") } })
+}
+
+@Composable
+internal fun DriveBackupButton(busy: Boolean, message: String, restoring: Boolean = false,
+    ready: Boolean = false, start: () -> Unit) {
+    var waiting by rememberSaveable { mutableStateOf(false) }
+    val click = { waiting = true; start() }
+    if (restoring) {
+        OutlinedButton(click, enabled = !busy) {
+            Text(if (waiting && busy) "Checking Drive…" else "Restore from Google Drive")
+        }
+    } else Button(click, enabled = !busy) {
+        Text(if (waiting && busy) "Backing up…" else "Back up now")
+    }
+    LaunchedEffect(ready) { if (ready) waiting = false }
+    if (waiting && !busy && !ready) {
+        AlertDialog(
+            onDismissRequest = { waiting = false },
+            title = { Text(if (restoring) "Could not load backup" else "Google Drive backup") },
+            text = { Text(message.ifBlank { "Backup could not be confirmed. Please try again." }) },
+            confirmButton = { TextButton({ waiting = false }) { Text("OK") } }
+        )
+    }
 }
 
 @Composable
