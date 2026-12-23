@@ -8,7 +8,7 @@ On Android 8.0 or newer, open this page on your phone, tap the download link, op
 
 Install over the previous GitHub release to keep your diary. If you use a debug build, save a JSON backup before uninstalling. Removing the app erases its diary.
 
-**First launch** — Choose **Skip** to start offline or **Import a backup file** to restore a diary. Google Drive access is limited to approved test users. Everyone can use local JSON backups.
+**First launch** — Choose **Skip** to start offline or **Import a backup file** to restore a diary. Google sign-in is available for optional Drive backups. Everyone can use local JSON backups.
 
 An offline-first Android app for tracking meals, daily calorie targets, hydration, workouts and weight trends. Built with Kotlin, Jetpack Compose, Material 3 and Room.
 

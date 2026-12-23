@@ -328,9 +328,9 @@ For v1.2.0, run `./gradlew assembleRelease testDebugUnitTest connectedDebugAndro
 
 ## Manual backup and first launch
 
-**v1.4.0 availability** — Google Drive access is limited to approved test users. Choose **Skip** and use **Profile → Back up to a file**. Keep the JSON private. A successful upload does not prove that a backup can be restored. Check the timestamp in the restore dialog before confirming replacement.
+**v1.4.0 availability** — Google sign-in is available for optional Drive backups. Choose **Skip** and use **Profile → Back up to a file**. Keep the JSON private. A successful upload does not prove that a backup can be restored. Check the timestamp in the restore dialog before confirming replacement.
 
-A new installation offers Light, Dark and System default above the welcome actions. System default follows Android and is selected initially. The screen shows **Create account**, **Import a backup file** and **Skip** in a vertical list. Skip opens offline profile setup. Back returns to Welcome before saving. Once saved, the diary opens without Google. Approved testers can connect later in Profile. An existing profile opens Day, even after sign-out. An empty profile means onboarding has no saved row yet. Plan.kt only saves a Profile after the user supplies valid measurements. A returning Drive user can restore before filling in that form.
+A new installation offers Light, Dark and System default above the welcome actions. System default follows Android and is selected initially. The screen shows **Create account**, **Import a backup file** and **Skip** in a vertical list. Skip opens offline profile setup. Back returns to Welcome before saving. Once saved, the diary opens without Google. You can connect later in Profile. An existing profile opens Day, even after sign-out. An empty profile means onboarding has no saved row yet. Plan.kt only saves a Profile after the user supplies valid measurements. A returning Drive user can restore before filling in that form.
 
 All Kotlin paths below are relative to `app/src/main/java/dev/track/`.
 
