@@ -366,3 +366,14 @@ In data/Repository.kt, BrandReader converts Open Food Facts brand lists or plain
 - `tools/build_usda.py` (utility) reads USDA branded CSV tables from a ZIP. **build** filters discontinued and invalid codes, keeps the latest record per code and joins food names and nutrients by USDA ID. It writes 1,000 compressed groups plus a length table to `app/src/main/assets/usda-barcodes.bin`. The final three barcode digits select one group. `app/src/main/assets/india-barcodes.tsv` contains PackSense product codes, names and brands with optional per-100-g values. See README for sources and licenses.
 - `app/src/main/java/dev/track/data/Repository.kt` (data) receives digits from DiaryModel. **lookupBarcode** prefers personal edits. **resolveProduct** tries offline matches, then FoodApi.lookup and FoodApi.search. Product.code prevents unrelated text hits from matching. Missing nutrition requires Edit food. Logging.kt (UI) links the sources. A known name does not guarantee complete nutrition or an identical local formulation.
 - `app/src/test/java/dev/track/DiaryTest.kt` checks saved edits, mismatched codes and placeholder panels. `app/src/androidTest/java/dev/track/DeviceTest.kt` checks packaged mustard and pasta lookups in **offlineBarcodeCatalogs**. Run `gradlew.bat testDebugUnitTest connectedDebugAndroidTest` with an emulator attached.
+
+## Public website
+
+GitHub Pages serves the docs folder from main. These static files belong to the web UI layer. They have no Kotlin entry points, scripts or database access.
+
+- `docs/index.html` displays sample diary numbers. The download link requests the latest Track-a-Bit.apk from GitHub Releases. Keep that asset name stable.
+- `docs/privacy.html` explains data flows and deletion. Review it whenever permissions, backup or online services change.
+- `docs/terms.html` links to the privacy policy and food credits. All three pages link to each other through the header.
+- `docs/style.css` styles all three pages and stacks the layout on narrow screens. `docs/.nojekyll` tells Pages to serve the files directly.
+
+Open docs/index.html in a browser to preview. Check both policy links and the download after deployment. The website does not change Google OAuth publishing status.
